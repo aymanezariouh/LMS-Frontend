@@ -1,6 +1,6 @@
 import CourseSection from './CourseSection.jsx'
 
-function LearnerLayout({ currentView, catalogResult, enrollmentResult, selectedId, onSelectCourse, onLoadCatalog, onLoadEnrollments }) {
+function LearnerLayout({ currentView, catalogResult, enrollmentResult, selectedId, selectionNotice, onSelectCourse, onLoadCatalog, onLoadEnrollments }) {
   return (
     <section aria-labelledby="learner-heading">
       <h2 id="learner-heading">Learner layout</h2>
@@ -11,6 +11,7 @@ function LearnerLayout({ currentView, catalogResult, enrollmentResult, selectedI
           description="Published courses loaded from the backend."
           result={catalogResult}
           selectedId={selectedId}
+          selectionNotice={selectionNotice}
           onSelect={onSelectCourse}
           onLoad={onLoadCatalog}
         />
@@ -22,6 +23,7 @@ function LearnerLayout({ currentView, catalogResult, enrollmentResult, selectedI
           description="Courses from your own enrolments. No learner ID is needed."
           result={enrollmentResult}
           selectedId={selectedId}
+          selectionNotice={selectionNotice}
           onSelect={onSelectCourse}
           onLoad={onLoadEnrollments}
         />
