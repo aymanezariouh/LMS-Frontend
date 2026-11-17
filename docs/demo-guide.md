@@ -1,12 +1,12 @@
-# Demo guide
+# Short demo guide
 
-Use only designated disposable accounts and courses. Confirm permission before any remote change. Open the local Vite HTTP URL and keep DevTools Network visible without sharing token or password values.
+Start with `npm run dev` and the local HTTP URL. Use only designated accounts and disposable courses, with authorization before writes. Keep DevTools Network visible but hide credentials and token values. Record actual outcomes in [manual-tests.md](manual-tests.md).
 
-1. **Login and roles:** Submit the controlled form with an authorized admin account. Point out the loading label, cleared password, and profile request that supplies the role. Log out and repeat with an authorized learner; Users must be absent. **Unavailable now:** no designated accounts were supplied for this review.
-2. **Admin courses:** Open Courses, choose Load courses, filter by category and status, then select a course for details. Filter changes should make no request. Draft/archived courses appear only if returned. **Unverified:** no authenticated list request was run.
-3. **Authorized mutation:** On a disposable course, show the create draft or edit form and save one change. Show server confirmation before list refresh. For unpublish/archive, cancel confirmation to show no request, then confirm only if authorized. **Unavailable now:** no permission or disposable course was provided; no shared data was changed.
-4. **Learner courses:** With a designated learner, Load courses under My courses, then open Published courses and Load courses. The first uses `/enrollments/me`; the second uses `/courses`. **Unverified:** no learner request was run.
-5. **Backend refusal:** With an account that reproducibly receives HTTP 403, trigger that protected request. Show “Access denied.” while the session stays active. **Unavailable now:** no 403 response was captured; do not claim this demonstration succeeded.
-6. **Logout:** Log out after loading data. Login returns and old data clears. Browser reload also loses the memory-only session. **Unverified in a browser:** this code path was reviewed, not executed with an account.
+1. **Login and roles:** Log in as an authorized Admin, show loading and the password clearing, then point to `POST /auth/login` and `GET /profiles/me`. Log out and log in as a Learner; Users and Admin Courses must be absent. **Live demonstration unavailable now:** no designated accounts were supplied.
+2. **Admin courses:** Open Courses and Load courses. Show category/status filters changing locally without requests. Select a course and Refresh; its current details and trainer remain selected. Show loading, empty/error/Retry if those cases can safely be produced. **Backend list unverified.**
+3. **Authorized course mutation:** On a disposable draft, edit title or duration and save; show the confirmed response and refreshed detail. Publish with confirmation. Unpublish/archive only on disposable courses and only if approved. Cancel once to show that cancellation sends no request. **Unavailable now:** no authorized disposable data; no shared record was changed.
+4. **Learner space:** Show name and email, then My courses via `GET /enrollments/me` and Published courses via `GET /courses`. An empty Learner should see an empty message. **Authenticated enrolments unverified.**
+5. **Backend refusal:** With a designated Learner token, make a direct HTTP request to the documented Admin course route and save a redacted HTTP 403 capture. Separately show hidden Admin UI. A mocked 403 test is only frontend evidence. **Unavailable now:** no authorized token or direct 403 evidence.
+6. **Logout:** After loading data, log out. Login returns and private data clears. Browser refresh also discards the memory-only session. **Mocked logout tests passed; live account switch unverified.**
 
-Record outcomes in [manual-tests.md](manual-tests.md) after authorized hands-on testing.
+The Admin Users screen intentionally shows only the signed-in profile. Full directory and account changes cannot be demonstrated until the backend publishes the methods in [backend handover](backend-handover.md). The [desktop](wireframes/desktop.html) and [mobile](wireframes/mobile.html) wireframes mark that limitation.
