@@ -1,0 +1,62 @@
+/* Keep native controls and typography; only prevent cramped or clipped layouts. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 1rem;
+  overflow-wrap: anywhere;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 1rem;
+}
+
+button,
+input,
+select,
+textarea {
+  max-width: 100%;
+}
+
+textarea {
+  width: min(100%, 36rem);
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+@media (max-width: 40rem) {
+  body {
+    margin: 0.75rem;
+  }
+
+  label {
+    display: block;
+  }
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+  }
+
+  nav button {
+    flex: 1 1 10rem;
+  }
+
+  ul {
+    padding-inline-start: 1.5rem;
+  }
+
+  dd {
+    margin-inline-start: 1rem;
+  }
+}
