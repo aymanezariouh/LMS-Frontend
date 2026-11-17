@@ -1,15 +1,13 @@
-import UserBrowser from './UserBrowser.jsx'
+import UserManagement from './UserManagement.jsx'
 import CourseSection from './CourseSection.jsx'
 
-function AdminLayout({ currentView, users, courseResult, selectedId, onSelectCourse, onLoadCourses }) {
+function AdminLayout({ currentView, currentUser, courseResult, selectedId, selectionNotice, onSelectCourse,
+  onLoadCourses, mutationResult, onMutateCourse, onResetMutation }) {
   return (
     <section aria-labelledby="admin-heading">
       <h2 id="admin-heading">Admin layout</h2>
       {currentView === 'users' && (
-        <>
-          <p>Temporary mock user demonstration. These users are not loaded from the backend.</p>
-          <UserBrowser users={users} />
-        </>
+        <UserManagement currentUser={currentUser} />
       )}
       {currentView === 'courses' && (
         <CourseSection
@@ -18,8 +16,13 @@ function AdminLayout({ currentView, users, courseResult, selectedId, onSelectCou
           description="Loaded from the documented admin and trainer course endpoint. Draft and archived records appear if the server returns them."
           result={courseResult}
           selectedId={selectedId}
+          selectionNotice={selectionNotice}
           onSelect={onSelectCourse}
           onLoad={onLoadCourses}
+          canManage
+          mutationResult={mutationResult}
+          onMutate={onMutateCourse}
+          onResetMutation={onResetMutation}
         />
       )}
     </section>
