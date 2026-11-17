@@ -10,6 +10,28 @@ body {
   overflow-wrap: anywhere;
 }
 
+#root {
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
+section {
+  min-width: 0;
+}
+
+section > section {
+  margin-block-start: 1.5rem;
+}
+
+form {
+  max-width: 38rem;
+}
+
+li + li,
+dd {
+  margin-block-start: 0.5rem;
+}
+
 nav {
   display: flex;
   flex-wrap: wrap;
@@ -22,10 +44,16 @@ input,
 select,
 textarea {
   max-width: 100%;
+  font: inherit;
+}
+
+button {
+  margin-block: 0.125rem;
 }
 
 textarea {
   width: min(100%, 36rem);
+  min-height: 5rem;
 }
 
 :focus-visible {
