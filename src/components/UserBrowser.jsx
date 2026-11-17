@@ -1,36 +1,51 @@
 import { useState } from 'react'
 
-function UserBrowser({ users }) {
+function UserBrowser({ users, selectedId, onSelect, title = 'Accounts', emptyMessage = 'No users were returned.' }) {
   const [role, setRole] = useState('all')
   const [status, setStatus] = useState('all')
-  const [selectedId, setSelectedId] = useState(null)
 
-  // Filtering is calculated from props and current state on each render.
+  const roles = [...new Set(users.map((user) => user.role).filter(Boolean))].sort()
+  const statuses = [...new Set(users.map((user) => user.accountStatus).filter(Boolean))].sort()
   const filteredUsers = users.filter((user) =>
     (role === 'all' || user.role === role) &&
-    (status === 'all' || user.status === status),
+    (status === 'all' || user.accountStatus === status),
   )
-  const selectedUser = filteredUsers.find((user) => user.id === selectedId)
 
   return (
     <section aria-labelledby="users-heading">
-      <h3 id="users-heading">Users</h3>
-      <p>
-        <label htmlFor="user-role">Role</label>{' '}
-        <select id="user-role" value={role} onChange={(event) => setRole(event.target.value)}>
-          <option value="all">All roles</option>
-          <option value="admin">Admin</option>
-          <option value="learner">Learner</option>
-        </select>{' '}
-        <label htmlFor="user-status">Status</label>{' '}
-        <select id="user-status" value={status} onChange={(event) => setStatus(event.target.value)}>
-          <option value="all">All statuses</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </select>
-      </p>
-      {filteredUsers.length === 0 ? (
-        <p>No users match these filters.</p>
+      <h4 id="users-heading">{title}</h4>
+      {users.length > 0 && (
+        <p>
+          <label htmlFor="user-role">Role</label>{' '}
+          <select
+            id="user-role"
+            value={role}
+            onChange={(event) => {
+              setRole(event.target.value)
+              onSelect(null)
+            }}
+          >
+            <option value="all">All roles</option>
+            {roles.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>{' '}
+          <label htmlFor="user-status">Account status</label>{' '}
+          <select
+            id="user-status"
+            value={status}
+            onChange={(event) => {
+              setStatus(event.target.value)
+              onSelect(null)
+            }}
+          >
+            <option value="all">All statuses</option>
+            {statuses.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+        </p>
+      )}
+      {users.length === 0 ? (
+        <p role="status">{emptyMessage}</p>
+      ) : filteredUsers.length === 0 ? (
+        <p role="status">No accounts match these filters.</p>
       ) : (
         <ul>
           {filteredUsers.map((user) => (
@@ -38,25 +53,15 @@ function UserBrowser({ users }) {
               <button
                 type="button"
                 aria-pressed={selectedId === user.id}
-                onClick={() => setSelectedId(user.id)}
+                onClick={() => onSelect(user.id)}
               >
-                {user.name}
+                {user.name || 'Name unavailable'}
               </button>{' '}
-              ({user.role}, {user.status})
+              ({user.email || 'email unavailable'}, {user.role || 'role unavailable'}, {' '}
+              {user.accountStatus || 'status unavailable'})
             </li>
           ))}
         </ul>
-      )}
-      {selectedUser && (
-        <section aria-labelledby="user-details-heading">
-          <h4 id="user-details-heading">User details</h4>
-          <dl>
-            <dt>Name</dt><dd>{selectedUser.name}</dd>
-            <dt>Email</dt><dd>{selectedUser.email}</dd>
-            <dt>Role</dt><dd>{selectedUser.role}</dd>
-            <dt>Status</dt><dd>{selectedUser.status}</dd>
-          </dl>
-        </section>
       )}
     </section>
   )
