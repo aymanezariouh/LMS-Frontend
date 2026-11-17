@@ -9,14 +9,15 @@ function AppShell({ user, navigation, currentView, onNavigate, onLogout, childre
     <>
       <header>
         <h1>EduLearn LMS</h1>
-        <p>Signed in as {displayName}</p>
+        <p role="status">Signed in as {displayName}</p>
         {navigation.length > 0 && (
           <nav aria-label="Main navigation">
-            {navigation.map((item) => (
+            {navigation.map((item, index) => (
               <button
                 key={item.id}
                 type="button"
-                disabled={currentView === item.id}
+                autoFocus={index === 0}
+                aria-current={currentView === item.id ? 'page' : undefined}
                 onClick={() => onNavigate(item.id)}
               >
                 {item.label}
