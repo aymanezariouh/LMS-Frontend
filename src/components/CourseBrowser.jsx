@@ -12,7 +12,7 @@ function trainerFromCourse(course) {
   return 'Not provided by API'
 }
 
-function CourseBrowser({ courses, selectedId, onSelect, pending, onEdit, onUnpublish, onArchive }) {
+function CourseBrowser({ courses, selectedId, onSelect, pending, onEdit, onPublish, onUnpublish, onArchive }) {
   const [category, setCategory] = useState('all')
   const [status, setStatus] = useState('all')
 
@@ -76,7 +76,7 @@ function CourseBrowser({ courses, selectedId, onSelect, pending, onEdit, onUnpub
         <>
           {selectionOutsideFilters && <p role="status">The selected course is outside the current filters.</p>}
           <CourseDetails course={selectedCourse} trainer={trainerFromCourse(selectedCourse)} pending={pending} onEdit={onEdit}
-            onUnpublish={onUnpublish} onArchive={onArchive} />
+            onPublish={onPublish} onUnpublish={onUnpublish} onArchive={onArchive} />
         </>
       )}
     </>
