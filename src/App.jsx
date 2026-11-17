@@ -202,10 +202,16 @@ function App() {
       return false
     }
     const signal = session.controller.signal
-    const path = action === 'create'
-      ? '/courses'
-      : `/courses/${encodeURIComponent(courseId)}${action === 'archive' ? '/archived' :
-        action === 'unpublish' ? '/unpublish' : ''}`
+    const coursePath = courseId ? `/courses/${encodeURIComponent(courseId)}` : ''
+    const paths = {
+      create: '/courses',
+      edit: coursePath,
+      publish: `${coursePath}/publish`,
+      unpublish: `${coursePath}/unpublish`,
+      archive: `${coursePath}/archived`,
+    }
+    if (!Object.hasOwn(paths, action) || (action !== 'create' && !courseId)) return false
+    const path = paths[action]
     setCourseMutation({ status: 'pending', error: '', message: '' })
 
     try {
@@ -222,7 +228,7 @@ function App() {
       }
 
       const returnedId = response.data.course._id || response.data.course.id
-      const preferredId = action === 'edit' ? courseId :
+      const preferredId = action !== 'create' ? courseId :
         action === 'create' && typeof returnedId === 'string' ? returnedId : null
       const refreshed = await loadCourses('/trainer/Courses', 'courses', setAdminCourses, 'courses', true, preferredId)
       if (signal.aborted) return false
@@ -237,7 +243,11 @@ function App() {
           : previous)
       }
 
-      setCourseMutation({ status: 'success', error: '', message: `Course ${action === 'create' ? 'created as a draft' : action === 'edit' ? 'updated' : action === 'archive' ? 'archived' : 'unpublished'}.` })
+      const actionMessage = {
+        create: 'created as a draft', edit: 'updated', publish: 'published',
+        unpublish: 'unpublished', archive: 'archived',
+      }
+      setCourseMutation({ status: 'success', error: '', message: `Course ${actionMessage[action]}.` })
       return true
     } catch (requestError) {
       if (signal.aborted) return false
@@ -294,6 +304,7 @@ function App() {
       ) : role === 'learner' ? (
         <ProtectedView session={session} allowedRoles={['learner']}>
           <LearnerLayout
+            user={session.user}
             currentView={currentView}
             catalogResult={catalogCourses}
             enrollmentResult={myCourses}
