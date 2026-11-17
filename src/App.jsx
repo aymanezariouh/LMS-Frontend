@@ -3,10 +3,10 @@ import AppShell from './components/AppShell.jsx'
 import AdminLayout from './components/AdminLayout.jsx'
 import LearnerLayout from './components/LearnerLayout.jsx'
 import ProtectedView from './components/ProtectedView.jsx'
-import { users } from './data/mockData.js'
 import { ApiError, apiRequest } from './services/api.js'
 
 const emptyResult = () => ({ status: 'idle', items: [], error: '' })
+const emptyMutation = () => ({ status: 'idle', error: '', message: '' })
 
 function coursesFromResponse(response, key) {
   const records = response?.data?.[key]
@@ -17,7 +17,8 @@ function coursesFromResponse(response, key) {
   return records.map((record) => {
     const isEnrollment = key === 'enrollments'
     const course = isEnrollment ? record?.course : record
-    const listId = isEnrollment ? record?._id || record?.id : course?._id || course?.id
+    // Select by the course ID, even when the list came from enrolment records.
+    const listId = course?._id || course?.id
     if (typeof listId !== 'string' || !listId || typeof course?.title !== 'string') {
       throw new ApiError(`The server returned an invalid ${isEnrollment ? 'enrolment' : 'course'}.`, 0)
     }
@@ -62,6 +63,9 @@ function LoginForm({ onLogin }) {
       ) {
         throw new ApiError('The profile response is missing a user role.', 0)
       }
+      if (typeof user.accountStatus === 'string' && user.accountStatus.trim().toLowerCase() !== 'active') {
+        throw new ApiError('This account is not active. Contact an administrator.', 403)
+      }
 
       nextSession = { token, user }
     } catch (requestError) {
@@ -87,6 +91,7 @@ function LoginForm({ onLogin }) {
             name="email"
             type="email"
             autoComplete="email"
+            autoFocus
             required
             disabled={loading}
             value={email}
@@ -110,6 +115,7 @@ function LoginForm({ onLogin }) {
           {loading ? 'Logging in…' : 'Log in'}
         </button>
       </form>
+      <p role="status">{loading ? 'Logging in…' : ''}</p>
       {error && <p role="alert">{error}</p>}
     </section>
   )
@@ -122,7 +128,8 @@ function App() {
   const [adminCourses, setAdminCourses] = useState(emptyResult)
   const [catalogCourses, setCatalogCourses] = useState(emptyResult)
   const [myCourses, setMyCourses] = useState(emptyResult)
-  const [selectedId, setSelectedId] = useState(null)
+  const [courseMutation, setCourseMutation] = useState(emptyMutation)
+  const [selection, setSelection] = useState({ view: 'login', id: null, notice: '' })
 
   function handleLogin(nextSession) {
     const role = nextSession.user.role.trim().toLowerCase()
@@ -130,8 +137,10 @@ function App() {
     setAdminCourses(emptyResult())
     setCatalogCourses(emptyResult())
     setMyCourses(emptyResult())
-    setSelectedId(null)
-    setCurrentView(role === 'admin' ? 'users' : role === 'learner' ? 'my-courses' : 'unsupported')
+    setCourseMutation(emptyMutation())
+    const view = role === 'admin' ? 'users' : role === 'learner' ? 'my-courses' : 'unsupported'
+    setSelection({ view, id: null, notice: '' })
+    setCurrentView(view)
   }
 
   function handleLogout() {
@@ -141,19 +150,20 @@ function App() {
     setAdminCourses(emptyResult())
     setCatalogCourses(emptyResult())
     setMyCourses(emptyResult())
-    setSelectedId(null)
+    setCourseMutation(emptyMutation())
+    setSelection({ view: 'login', id: null, notice: '' })
     // Protected components also unmount, clearing their local filters.
   }
 
   function handleNavigate(view) {
+    if (view === currentView) return
     setCurrentView(view)
-    setSelectedId(null)
+    setSelection({ view, id: null, notice: '' })
   }
 
-  async function loadCourses(path, key, setResult, protectedRequest = true) {
-    if (!session || session.controller.signal.aborted) return
+  async function loadCourses(path, key, setResult, view, protectedRequest = true, preferredId = null) {
+    if (!session || session.controller.signal.aborted) return false
     const signal = session.controller.signal
-    setSelectedId(null)
     setResult({ status: 'loading', items: [], error: '' })
 
     try {
@@ -165,8 +175,17 @@ function App() {
       const items = coursesFromResponse(response, key)
       if (signal.aborted) return
       setResult({ status: 'success', items, error: '' })
+      setSelection((previous) => {
+        if (previous.view !== view) return previous
+        const id = preferredId || previous.id
+        if (!id) return previous
+        return items.some((course) => course.listId === id)
+          ? { view, id, notice: '' }
+          : { view, id: null, notice: 'The selected course is not in the refreshed list, so its selection was cleared.' }
+      })
+      return true
     } catch (requestError) {
-      if (signal.aborted) return
+      if (signal.aborted) return false
       setResult({
         status: 'error',
         items: [],
@@ -174,6 +193,60 @@ function App() {
           ? requestError.message
           : 'Unable to load courses. Please try again.',
       })
+      return false
+    }
+  }
+
+  async function mutateCourse(action, courseId, body) {
+    if (!session || session.controller.signal.aborted || courseMutation.status === 'pending') {
+      return false
+    }
+    const signal = session.controller.signal
+    const path = action === 'create'
+      ? '/courses'
+      : `/courses/${encodeURIComponent(courseId)}${action === 'archive' ? '/archived' :
+        action === 'unpublish' ? '/unpublish' : ''}`
+    setCourseMutation({ status: 'pending', error: '', message: '' })
+
+    try {
+      const response = await apiRequest(path, {
+        method: action === 'create' ? 'POST' : 'PATCH',
+        ...(body ? { body } : {}),
+        token: session.token,
+        signal,
+        onUnauthorized: handleLogout,
+      })
+      if (signal.aborted) return false
+      if (!response?.data?.course || typeof response.data.course !== 'object') {
+        throw new ApiError('The server did not confirm the course change.', 0)
+      }
+
+      const returnedId = response.data.course._id || response.data.course.id
+      const preferredId = action === 'edit' ? courseId :
+        action === 'create' && typeof returnedId === 'string' ? returnedId : null
+      const refreshed = await loadCourses('/trainer/Courses', 'courses', setAdminCourses, 'courses', true, preferredId)
+      if (signal.aborted) return false
+      if (!refreshed) {
+        setCourseMutation({ status: 'error', error: 'Course change confirmed, but the list could not refresh. Choose Retry.', message: '' })
+        return true
+      }
+
+      if (action === 'create' && !preferredId) {
+        setSelection((previous) => previous.view === 'courses'
+          ? { view: 'courses', id: null, notice: 'The server did not return a course ID. Select the new course from the refreshed list.' }
+          : previous)
+      }
+
+      setCourseMutation({ status: 'success', error: '', message: `Course ${action === 'create' ? 'created as a draft' : action === 'edit' ? 'updated' : action === 'archive' ? 'archived' : 'unpublished'}.` })
+      return true
+    } catch (requestError) {
+      if (signal.aborted) return false
+      setCourseMutation({
+        status: 'error',
+        error: requestError instanceof ApiError ? requestError.message : 'Unable to change the course. Please try again.',
+        message: '',
+      })
+      return false
     }
   }
 
@@ -187,6 +260,8 @@ function App() {
   }
 
   const role = session.user.role.trim().toLowerCase()
+  const selectedId = selection.view === currentView ? selection.id : null
+  const selectionNotice = selection.view === currentView ? selection.notice : ''
   const navigation = role === 'admin'
     ? [{ id: 'users', label: 'Users' }, { id: 'courses', label: 'Courses' }]
     : role === 'learner'
@@ -205,11 +280,15 @@ function App() {
         <ProtectedView session={session} allowedRoles={['admin']}>
           <AdminLayout
             currentView={currentView}
-            users={users}
+            currentUser={session.user}
             courseResult={adminCourses}
             selectedId={selectedId}
-            onSelectCourse={setSelectedId}
-            onLoadCourses={() => loadCourses('/trainer/Courses', 'courses', setAdminCourses)}
+            selectionNotice={selectionNotice}
+            onSelectCourse={(id) => setSelection({ view: 'courses', id, notice: '' })}
+            onLoadCourses={() => loadCourses('/trainer/Courses', 'courses', setAdminCourses, 'courses')}
+            mutationResult={courseMutation}
+            onMutateCourse={mutateCourse}
+            onResetMutation={() => setCourseMutation(emptyMutation())}
           />
         </ProtectedView>
       ) : role === 'learner' ? (
@@ -219,9 +298,10 @@ function App() {
             catalogResult={catalogCourses}
             enrollmentResult={myCourses}
             selectedId={selectedId}
-            onSelectCourse={setSelectedId}
-            onLoadCatalog={() => loadCourses('/courses', 'courses', setCatalogCourses, false)}
-            onLoadEnrollments={() => loadCourses('/enrollments/me', 'enrollments', setMyCourses)}
+            selectionNotice={selectionNotice}
+            onSelectCourse={(id) => setSelection({ view: currentView, id, notice: '' })}
+            onLoadCatalog={() => loadCourses('/courses', 'courses', setCatalogCourses, 'catalog', false)}
+            onLoadEnrollments={() => loadCourses('/enrollments/me', 'enrollments', setMyCourses, 'my-courses')}
           />
         </ProtectedView>
       ) : (
