@@ -1,4 +1,4 @@
-function CourseDetails({ course, trainer, pending, onEdit, onUnpublish, onArchive }) {
+function CourseDetails({ course, trainer, pending, onEdit, onPublish, onUnpublish, onArchive }) {
   return (
     <section aria-labelledby="course-details-heading">
       <h4 id="course-details-heading">Course details</h4>
@@ -24,6 +24,11 @@ function CourseDetails({ course, trainer, pending, onEdit, onUnpublish, onArchiv
       {onEdit && (
         <p>
           <button type="button" disabled={pending} onClick={() => onEdit(course)}>Edit course</button>{' '}
+          {course.status === 'draft' && (
+            <button type="button" disabled={pending} onClick={() => onPublish(course)}>
+              Publish course
+            </button>
+          )}{' '}
           {course.status === 'published' && (
             <button type="button" disabled={pending} onClick={() => onUnpublish(course)}>
               Unpublish course
