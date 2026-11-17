@@ -8,7 +8,7 @@ function ProtectedView({ session, allowedRoles, children }) {
     : ''
 
   if (!allowedRoles.includes(role)) {
-    return <p>Access denied.</p>
+    return <p role="alert">Access denied.</p>
   }
 
   return children
