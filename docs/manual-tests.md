@@ -1,37 +1,41 @@
-# Manual test plan
+# Manual test plan and recorded results
 
-Run on the local Vite HTTP URL with designated disposable admin and learner accounts. Use browser DevTools Network to check methods and responses. Never paste passwords or tokens into a report. Do not change shared backend records without permission. **No authenticated or mutation scenario below was independently executed during the 17 Nov accessibility review.** The owner previously said the five guided course checks were "all good"; individual observations were not recorded, so the rows below do not treat that report as independent evidence.
+Run on the local Vite HTTP URL using designated disposable accounts. Keep DevTools Network open for method/status checks, but never save passwords or tokens. Do not change shared backend records without authorization. Status means **Passed**, **Failed**, **Blocked**, or **Not run**. A mocked test is recorded separately and does not make a live scenario Passed.
 
-| Scenario and steps | Expected result | Actual result | Status |
+| Scenario and steps | Expected result | Actual result (2026-11-17) | Status |
 | --- | --- | --- | --- |
-| Admin login: enter authorized admin credentials; submit. | Loading label, cleared password, successful login/profile requests, admin navigation. | No designated credentials or authorization supplied for this review. | Blocked |
-| Learner login: enter authorized learner credentials; submit. | Learner sees My courses and Published courses, never Users. | No designated credentials or authorization supplied. | Blocked |
-| Invalid credentials: submit a wrong password for a disposable account. | Clear server error, password clears, no session. | No login request attempted. | Blocked |
-| Suspended account: sign in with a designated suspended account. | No protected view opens; backend refusal or a non-active profile produces an explanatory error. | No suspended test account or backend evidence available. | Blocked |
-| Login field validation: submit blank fields and malformed email. | Native required/email validation stops the request. | Browser interaction not run. | Not run |
-| Logout: sign in, load data, open a form, then log out. | Login appears; token, lists, selection, filters, and form draft clear. | Browser interaction not run. | Blocked |
-| Account change and late response: throttle a course request, log out, sign in as another account. | Old response never restores private data. | Requires two authorized accounts; not run. | Blocked |
-| Admin list and filters: Load courses, choose category/status options, inspect Network. | Server list includes available draft/archived records; filters change results without another request. | Authenticated list not run. | Blocked |
-| Course selection: choose a course, Refresh, then set a filter that excludes it. | Details match the refreshed course and stay visible with an outside-filters message. | Owner previously reported the guided checks were "all good"; no individual result or browser evidence recorded in this review. | Not run |
-| Published catalogue: learner opens Published courses and chooses Load courses. | Only backend published courses appear, or an empty message. | Browser interaction not run. | Blocked |
-| Learner enrolments: learner opens My courses and chooses Load courses. | Only their enrolments appear; no other learner ID input. | Browser interaction not run. | Blocked |
-| Empty enrolments: use a designated learner with none. | “No courses were returned.” appears, with Refresh available. | No designated empty learner account. | Blocked |
-| Create course: admin fills fields and chooses Create draft. | One POST; confirmed draft appears after list refresh. Failed request retains inputs. | Would change shared backend data; no disposable account or authorization. | Blocked |
-| Edit course: select a disposable course, change title/duration, save. | PATCH sends only changed fields; list refreshes only after success. | Would change shared backend data; not attempted. | Blocked |
-| Unpublish: select a disposable published course; cancel once, then confirm. | Cancel sends nothing; confirm sends PATCH; status becomes draft after confirmation. | Would change shared backend data; not attempted. | Blocked |
-| Archive: select a disposable course; cancel once, then confirm. | Cancel sends nothing; confirm sends PATCH; status becomes archived after confirmation. | Would change shared backend data; not attempted. | Blocked |
-| Network failure and Retry: go offline, Refresh, reconnect, Retry. | Clear network error then recovered real list; no mock fallback. | Offline browser test not run. | Not run |
-| HTTP 400: use an authorized disposable course and a backend-rejected value. | Server validation message, no false success, form values retained. | No safe test record or authorized mutation. | Blocked |
-| HTTP 401: expire/revoke a designated token, then load a protected list. | Session and private data clear; login appears. | Token-expiry scenario not run. | Blocked |
-| HTTP 403: use an authorized account refused by a protected route. | “Access denied.” appears; session remains; no success message. | No backend 403 response captured. | Blocked |
-| HTTP 404: edit an already removed disposable course. | Server error shown; no success or local update. | No safe test record or authorized mutation. | Blocked |
-| HTTP 409: trigger a documented conflict where supported. | Server conflict message; entered values retained; no success. | Course mutation contract does not document 409; admin user routes are missing. | Blocked |
-| Public login keyboard: Tab through email, password and Log in; use Shift+Tab to reverse; submit empty fields with Enter. | Labels are announced for both fields, focus has a visible outline, and native validation prevents an empty request. | Code and labels reviewed; browser host unavailable and Windows browser control stopped before interaction. | Blocked |
-| Authenticated keyboard: Tab through nav, filters, buttons and forms; Enter/Space activate buttons. Open an archive/unpublish confirmation, use Escape to cancel, then Enter to confirm on a disposable course. | Focus remains visible, current nav remains focusable, native confirmation can be accepted or cancelled by keyboard; cancellation sends no request. | Static review only; no authorized browser run or mutation. | Blocked |
-| Public login at desktop and 375 px: inspect labels, form controls, focus and page width. | No horizontal scrollbar, clipped text or unusable controls. | Minimal responsive CSS added; browser host unavailable, so no visual viewport test occurred. | Blocked |
-| Authenticated narrow screens: inspect lists, details, filters and forms at 375 px and 320 px. | Controls stack/wrap; no horizontal clipping or inaccessible actions. | Static CSS review only; authenticated browser view not run. | Blocked |
-| Admin Users limitation: open Users and inspect controls. | Only signed-in profile is labelled; no full directory or enabled account mutation. | Code review confirms structure; browser interaction not run. | Not run |
+| Admin login: enter designated Admin credentials and submit. | Loading, password clears, server profile confirms Admin, Admin navigation opens. | No designated credentials supplied for this review; no real login attempted. | Blocked |
+| Learner login: enter designated Learner credentials. | Name/email welcome, My courses/Published courses only; no Users. | No live login. A mocked role test passed. | Blocked |
+| Invalid credentials: submit wrong password for disposable account. | Clear error, password clears, no private view. | No live login. Mocked 400 test passed. | Blocked |
+| Suspended account: try designated suspended account. | Backend refuses login or profile is non-active; no session. | No designated suspended account or backend refusal evidence. | Blocked |
+| Blank/malformed login fields: press Enter. | Native required/email validation prevents request. | Real browser labels/Tab were checked; invalid submit was not exercised. | Not run |
+| Admin course load: open Courses and Load courses. | Real Admin list including returned draft/archived courses and trainer field. | Mocked Admin browser list loaded; no authenticated backend response. | Blocked |
+| Course filters: change category/status while watching Network. | List changes locally without request; details of excluded selection remain visible. | Mocked category-filter test passed without another request; no live account check. | Blocked |
+| Course selection/refresh: select course then Refresh. | Same ID selected, details updated; missing ID clears with explanation. | Mocked publish refresh preserved selection; no live refresh. | Blocked |
+| Published catalogue: Learner opens Published courses and Load. | Published courses only, or empty message. | No live Learner session. | Blocked |
+| Own enrolments: Learner opens My courses and Load. | Only own enrolments; no other Learner ID input. | No live Learner session. | Blocked |
+| Empty enrolments: use designated Learner with none. | Clear empty message and Refresh. | No designated empty Learner. | Blocked |
+| Create draft: fill form and submit with authorized disposable data. | One POST, server-confirmed draft appears after refresh. | No remote mutation attempted. | Blocked |
+| Edit course: change title/duration of disposable course. | PATCH changed fields only; refreshed details stay selected. | Mocked failed edit retained text; no successful live edit. | Blocked |
+| Publish draft: cancel confirmation, then confirm on disposable course. | Cancel sends nothing; confirmed PATCH and refresh show published status. | Mocked cancel sent no request; mocked publish refreshed selected detail. No live mutation. | Blocked |
+| Unpublish published course: cancel, then confirm. | Cancel sends nothing; confirmed PATCH shows draft after refresh. | No remote mutation attempted. | Blocked |
+| Archive course: cancel, then confirm. | Cancel sends nothing; confirmed PATCH shows archived after refresh. | No remote mutation attempted. | Blocked |
+| Failed save: submit backend-rejected disposable edit. | Error near form, values retained, no success or stale list update. | Mocked HTTP 400/403/409 tests passed; no live failure. | Blocked |
+| Network failure and Retry: go offline, Refresh, reconnect, Retry. | Error then recovered real list; no mock fallback. | Not exercised in browser. | Not run |
+| Protected HTTP 401: expire designated token, then load. | Session and private data clear; login appears. | Mocked 401 test passed; no live expired-token check. | Blocked |
+| Protected HTTP 403: use a refused protected route. | “Access denied.”; session stays; no success. | Mocked 403 test passed; no direct backend 403 proof. | Blocked |
+| HTTP 404: edit an already removed disposable course. | Server error, no success or local update. | No authorized disposable mutation. | Blocked |
+| HTTP 409: trigger a documented conflict. | Conflict error, form values retained. | Course mutation spec does not document 409; Admin user routes missing. | Blocked |
+| Logout while list loads; then sign in as another account. | Old response never restores private data; new account starts clean. | Isolated delayed-response test passed; no live two-account scenario. | Blocked |
+| Public keyboard: Tab email → password → Log in, check focus. | Labels and focus visible, natural order. | Real Brave at 1280px and 375px: labels, order and solid focus outline passed. | Passed |
+| Authenticated keyboard: Tab nav, filters, forms; Enter/Space activate; Escape cancels status confirmation. | All actions usable with visible focus; cancel sends no request. | Mocked Admin form Tab order/focus and Enter-triggered Publish cancellation passed; full live keyboard path and Escape/confirm not run. | Not run |
+| Public login viewport at desktop and 375px. | No horizontal overflow/clipping, usable fields. | Real Brave at 1280px and 375px: document width equalled viewport width. | Passed |
+| Admin viewport at desktop and 375px. | Course list/details/edit controls fit and labels remain visible. | Real Brave with intercepted fake Admin API responses: no document overflow, edit labels visible. No real identity used. | Passed |
+| Mocked Admin form keyboard at desktop and 375px: focus Title, Tab twice, Enter on Publish and dismiss confirmation. | Focus moves to duration then Save, outline visible, cancelled Publish sends no request. | Real Brave with fake API responses passed at both widths; no remote mutation. | Passed |
+| Learner and Admin Users mobile view at 375px/320px. | Stacked, readable controls and no horizontal overflow. | Not visually exercised in live or mocked browser. | Not run |
+| Admin Users limitation. | Only signed-in profile is labelled; save/status actions disabled. | Code reviewed; live Admin screen not opened. | Not run |
+| Direct backend authorization proof: use authorized Learner token on documented Admin route, redact token. | HTTP 403 captured separately from hidden UI proof. | No authorized token or direct 403 capture. Mocked 403 is insufficient. | Blocked |
 
-## Verified separately
+## Automated and build checks
 
-`npm run lint` and `npm run build` passed on 2026-11-17. The build transformed 29 modules. `git diff --check` also passed. These checks do **not** prove any authenticated flow, HTTP error response, keyboard behavior, or narrow-screen layout.
+`npm run test` uses local fake responses and no backend calls. Ten tests passed on 2026-11-17. An isolated source copy also passed `npm ci`, lint, tests and build. `git diff --check` passed. `npm audit` reported zero known vulnerabilities after updating development dependencies. A tracked-file secret-pattern review found no candidate secrets; local `.env` and research scripts are ignored. No mocked response, successful build or code review is counted as a live authenticated result.
