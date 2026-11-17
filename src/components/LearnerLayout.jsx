@@ -1,9 +1,11 @@
 import CourseSection from './CourseSection.jsx'
 
-function LearnerLayout({ currentView, catalogResult, enrollmentResult, selectedId, selectionNotice, onSelectCourse, onLoadCatalog, onLoadEnrollments }) {
+function LearnerLayout({ user, currentView, catalogResult, enrollmentResult, selectedId, selectionNotice, onSelectCourse, onLoadCatalog, onLoadEnrollments }) {
   return (
     <section aria-labelledby="learner-heading">
-      <h2 id="learner-heading">Learner layout</h2>
+      <h2 id="learner-heading">Learner space</h2>
+      <p>Welcome, {user.name || 'learner'}.</p>
+      <p>Email: {user.email || 'Not provided by the profile API'}</p>
       {currentView === 'catalog' && (
         <CourseSection
           headingId="published-courses-heading"
