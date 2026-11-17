@@ -1,0 +1,17 @@
+/* Documentation only: low-fidelity layouts, not application styling. */
+body { font-family: system-ui, sans-serif; margin: 1rem; color: #222; }
+.screens { display: grid; gap: 1.5rem; }
+.screen { border: 2px solid #555; padding: 1rem; background: #fff; }
+.screen h2 { margin-top: 0; font-size: 1.1rem; }
+.bar, .box { border: 1px solid #777; padding: .6rem; margin-block: .5rem; }
+.bar { background: #eee; }
+.row { display: flex; gap: .75rem; }
+.row > * { flex: 1; min-width: 0; }
+.fields { max-width: 24rem; }
+.label { display: block; margin-bottom: .25rem; }
+.field { display: block; border: 1px solid #777; min-height: 2rem; background: #fafafa; }
+.button { display: inline-block; border: 1px solid #555; padding: .35rem .6rem; margin: .2rem .2rem .2rem 0; }
+.blocked { border-style: dashed; background: #f5f5f5; }
+.note { font-size: .9rem; }
+.mobile .row { display: block; }
+.mobile .screen { width: 375px; max-width: 100%; box-sizing: border-box; }
