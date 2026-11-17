@@ -1,70 +1,65 @@
 # EduLearn LMS frontend
 
-A plain React frontend for login, role-based navigation, course browsing, and documented admin course changes. The interface uses semantic HTML and browser defaults. The saved API contract is [docs/openapi.json](docs/openapi.json), and the [requirements checklist](docs/requirements-checklist.md) records coverage and backend gaps.
+React/Vite frontend for the documented EduLearn API. It has an Admin course area, a Learner course area, memory-only login, and a clearly labelled Admin user-management limitation. The interface uses semantic HTML and minimal responsive CSS. The original brief is mapped in the [requirements checklist](docs/requirements-checklist.md). The user clarified the delivery deadline as **Saturday**; the original planning documents disagree.
 
-## Run locally
+## Install and run
 
-Use Node.js `^20.19.0` or `>=22.12.0` (the installed Vite 8 requirement) and npm. This project was checked with Node `v24.11.0`.
+Use Node.js `^20.19.0` or `>=22.12.0` and npm. Copy [.env.example](.env.example) to `.env`; it sets `VITE_API_BASE_URL=http://13.48.171.128/api`. Then run:
 
 ```sh
 npm install
 npm run dev
 ```
 
-Copy [.env.example](.env.example) to `.env` before starting Vite. It defines `VITE_API_BASE_URL=http://13.48.171.128/api`. Restart Vite after changing `.env`. The URL is public configuration; never put credentials or tokens in it. The backend uses HTTP, so an HTTPS page may block its requests as mixed content. Use the local HTTP URL printed by Vite.
+Open the local HTTP URL Vite prints. Restart Vite after changing `.env`. The backend origin currently uses HTTP; an HTTPS frontend would face mixed-content blocking and credentials need HTTPS for production. Never put a password or token in `.env` or commit one. No accounts or secrets are included.
 
 ```sh
 npm run lint
+npm run test
 npm run build
 npm run preview
 ```
 
-`preview` serves a local build; it is not deployment. There is no automated test script. Browser authentication needs designated test accounts and permission to use them. No credentials are included.
+`npm run test` uses isolated mocked HTTP responses in jsdom. It never calls the shared backend. `preview` serves a local build; it is not deployment.
 
-## Backend calls used
+## API contract used
 
-`src/services/api.js` adds the base URL, JSON headers/body, and `Authorization: Bearer <token>` for protected calls. Paths below include `/api`; the code passes the suffix, such as `/auth/login`. Response fields are from the saved OpenAPI. A previously observed live login returned only a user ID inside `data.user`, so the frontend requests the profile for the authoritative role.
+The [saved OpenAPI](docs/openapi.json) was compared with the embedded specification in the [live Swagger UI](http://13.48.171.128/api-docs/) on 2026-11-17; they are semantically identical. `src/services/api.js` adds the base URL, JSON handling, HTTP errors, and `Authorization: Bearer <token>` for protected calls. The table shows full paths; the code passes the suffix after `/api`.
 
-| Method and path | Request | Response fields read | Use |
+| Method and path | Request | Response read | Purpose |
 | --- | --- | --- | --- |
-| `POST /api/auth/login` | JSON `{ email, password }` | `token` | Starts login; no Bearer token is sent. |
-| `GET /api/profiles/me` | Bearer | `data.user.role`, plus profile fields | Completes login with the server role. |
-| `GET /api/trainer/Courses` | Bearer | `data.courses[]` | Admin list, including drafts/archived if returned. Capital `C` matters. |
-| `GET /api/courses` | None | `data.courses[]` | Learner published catalogue. |
-| `GET /api/enrollments/me` | Bearer | `data.enrollments[]`, each with populated `course` | Learner's own courses. |
-| `POST /api/courses` | Bearer; title, description, objectives array, level, category, estimatedDuration | `data.course` | Creates a draft. |
-| `PATCH /api/courses/{id}` | Bearer; changed title and/or estimatedDuration | `data.course` | Edits a selected course. |
-| `PATCH /api/courses/{id}/unpublish` | Bearer; no body | `data.course` | Sets a published course back to draft after confirmation. |
-| `PATCH /api/courses/{id}/archived` | Bearer; no body | `data.course` | Archives a course after confirmation. |
+| `POST /api/auth/login` | `{ email, password }` | `token` | Login. A live response previously returned only a user ID inside `data.user`. |
+| `GET /api/profiles/me` | Bearer | `data.user` with role, name, email, account status | Server-certified identity and role. |
+| `GET /api/trainer/Courses` | Bearer | `data.courses[]` | Admin courses; documented capital `C`. |
+| `GET /api/courses` | No token | `data.courses[]` | Published catalogue. |
+| `GET /api/enrollments/me` | Bearer | `data.enrollments[]` with populated `course` | Current learner's courses. |
+| `POST /api/courses` | Bearer; title, description, objectives, level, category, estimatedDuration | `data.course` | Create draft. |
+| `PATCH /api/courses/{id}` | Bearer; changed title and/or estimatedDuration | `data.course` | Edit documented example fields. |
+| `PATCH /api/courses/{id}/publish` | Bearer; no body | `data.course` | Publish draft after confirmation. |
+| `PATCH /api/courses/{id}/unpublish` | Bearer; no body | `data.course` | Return published course to draft after confirmation. |
+| `PATCH /api/courses/{id}/archived` | Bearer; no body | `data.course` | Archive after confirmation. |
 
-The contract documents publish and other learning routes; this frontend does not call them. Backend error messages are shown when returned. A protected `401` logs out and clears private data. A `403` shows **Access denied.** and keeps the session. UI role checks help navigation; the backend must authorize every protected request.
+Success payloads have a `success` flag and a `data` object in the published examples. The API service surfaces server error messages when present. On a protected `401`, App clears the session and private data. On `403`, it keeps the session and shows “Access denied.” A hidden UI control is not backend authorization; direct HTTP evidence is still required.
 
-## React flow
+## Components and state
 
 ```text
-App (session, currentView, course results, selection, mutation state)
-├── LoginForm (controlled email/password; onLogin callback)
-└── AppShell (navigation and logout callbacks)
-    ├── ProtectedView → AdminLayout
-    │   ├── UserManagement → UserBrowser, UserDetails, UserForm draft
-    │   └── CourseSection → CourseForm, CourseBrowser → CourseDetails
-    └── ProtectedView → LearnerLayout
-        └── CourseSection → CourseBrowser → CourseDetails
+App: session, view, course results, selection, mutation result
+|-- LoginForm: controlled credentials -> onLogin
+`-- AppShell: navigation -> onNavigate; logout -> onLogout
+    |-- ProtectedView -> AdminLayout
+    |   |-- UserManagement -> UserBrowser, UserDetails, disabled UserForm draft
+    |   `-- CourseSection -> CourseBrowser -> CourseDetails; CourseForm
+    `-- ProtectedView -> LearnerLayout
+        `-- CourseSection -> CourseBrowser -> CourseDetails
 ```
 
-`App` holds the session, fetched lists, current view, and selected course ID so logout can clear them together. Children receive values through props and report clicks through callbacks. `UserManagement` owns its own selection and draft form. Forms store input values with `useState`; input changes update state and rendering reads it back. List filters are calculated from the already loaded array during rendering. Changing a filter sends no request.
+The token and server profile live only in `App` state. A reload signs out. `App` owns lists and the selected course ID so a refresh can reconcile selection against fresh server data. Props carry data down; callbacks carry clicks back up. Form fields and local filters use `useState`; filtered arrays are calculated during rendering. Requests start only from form submissions and explicit clicks. Logout aborts pending requests and clears all private state. See [component and state flow](docs/component-state-flow.md) for a beginner-friendly walk-through.
 
-Login checks the server-returned profile role and rejects a profile explicitly marked with a non-active `accountStatus`. The backend remains responsible for enforcing suspension and token validity.
+## Delivery status
 
-Requests start only from form submissions or Load/Refresh/action clicks. The course form sends documented JSON after local checks. After a confirmed mutation, the admin list loader refreshes server data. If that refresh fails, the UI reports it and closes the submitted form to prevent duplicate creation. Draft values remain when the mutation itself fails. Archive and unpublish use a native confirmation dialog.
+Implemented: controlled login, server profile role, Admin/Learner navigation, protected views, logout, Admin course list, published catalogue, own enrolments, filters, selection/details, create/edit draft course, publish/unpublish/archive with confirmation, loading/error/Retry, and simple responsive layout. Course field validation is provisional because the API publishes examples rather than formal writable-field schemas.
 
-The token and server profile live only in React memory. Browser refresh logs out. Logout aborts in-flight session requests, empties private lists and selections, and unmounts local forms/filters. Aborted old responses cannot write into a later session. No localStorage, sessionStorage, React Router, additional hooks, or API calls during render are used.
+The Admin Users page shows **only the signed-in profile**, not a directory. A controlled learner form draft is disabled. Live Swagger still lacks Admin user-list, create/edit, and status routes; [backend handover](docs/backend-handover.md) specifies what is needed. Successful authenticated flows, backend authorization, shared-data mutations, suspended-account behavior, and direct 403 evidence remain unverified without designated accounts and authorization. A passing build or mocked test does not prove them.
 
-## Delivery status and limits
-
-- Implemented: controlled login, server profile role, admin/learner separation, memory-only session, logout, course lists, local category/status filters, selection/details, create/edit course actions, confirmed unpublish/archive, loading/error/Retry, and limited admin user form scaffolding.
-- The admin Users screen shows **only the signed-in profile**, clearly labelled. It is not a directory. Create/edit/status controls are disabled because Swagger has no admin user-management list, create, update, or suspension routes. Public registration is not used for admin management. The [requirements checklist](docs/requirements-checklist.md) records the missing methods, payloads, and permissions.
-- Authenticated reads, mutations, learner enrolments, HTTP errors, and responsive/keyboard behavior still need hands-on verification with authorized disposable accounts. `npm run build` and `npm run lint` check code, not backend success.
-- The original brief is in the external planning folder and is now mapped in the [requirements checklist](docs/requirements-checklist.md). No wireframes were found there or in this checkout. Styling and responsive layout work are unfinished; no CSS is imported. Backend authorization tests and other security evidence are unavailable. The selected backend URL is HTTP, so token transport is unencrypted; production delivery needs HTTPS.
-
-Use the [manual test plan](docs/manual-tests.md) and [demo guide](docs/demo-guide.md) for remaining checks. The [saved OpenAPI](docs/openapi.json) is documentation, not proof that every route has been exercised.
+Use the [manual test plan](docs/manual-tests.md) and [demo guide](docs/demo-guide.md). Low-fidelity [desktop](docs/wireframes/desktop.html) and [mobile](docs/wireframes/mobile.html) wireframes distinguish supported and blocked functionality. The original brief asks for Figma links or captures; these HTML artifacts are local sketches, so exported captures may still be needed for the hand-in format. Nothing in this repository submits or deploys the assignment.
