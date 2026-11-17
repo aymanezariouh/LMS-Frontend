@@ -23,7 +23,7 @@ function CourseSection({ headingId, title, description, result, selectedId, sele
   }
 
   function confirmChange(action, course) {
-    const verb = action === 'archive' ? 'Archive' : 'Unpublish'
+    const verb = action === 'archive' ? 'Archive' : action === 'publish' ? 'Publish' : 'Unpublish'
     if (window.confirm(`${verb} "${course.title}"?`)) {
       onMutate(action, course.listId)
     }
@@ -62,6 +62,7 @@ function CourseSection({ headingId, title, description, result, selectedId, sele
         <CourseBrowser courses={result.items} selectedId={selectedId} onSelect={onSelect}
           pending={pending || formMode !== null}
           onEdit={canManage ? (course) => openForm('edit', course) : undefined}
+          onPublish={canManage ? (course) => confirmChange('publish', course) : undefined}
           onUnpublish={canManage ? (course) => confirmChange('unpublish', course) : undefined}
           onArchive={canManage ? (course) => confirmChange('archive', course) : undefined} />
       )}
