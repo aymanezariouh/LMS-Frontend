@@ -13,6 +13,17 @@ dist-ssr
 *.local
 .env
 
+# Local research and unused starter files
+PROJECT_NOTES.md
+docs/README.md
+docs/API_ROUTES.md
+scripts/
+src/App.css
+src/index.css
+src/assets/
+public/favicon.svg
+public/icons.svg
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
