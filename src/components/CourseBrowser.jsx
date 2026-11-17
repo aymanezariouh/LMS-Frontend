@@ -1,7 +1,18 @@
 import { useState } from 'react'
 import CourseDetails from './CourseDetails.jsx'
 
-function CourseBrowser({ courses, selectedId, onSelect }) {
+function trainerFromCourse(course) {
+  const trainer = course.trainer
+  if (typeof trainer === 'string' && trainer.trim()) return trainer
+  if (trainer && typeof trainer === 'object' && !Array.isArray(trainer)) {
+    for (const value of [trainer.name, trainer.email, trainer._id, trainer.id]) {
+      if (typeof value === 'string' && value.trim()) return value
+    }
+  }
+  return 'Not provided by API'
+}
+
+function CourseBrowser({ courses, selectedId, onSelect, pending, onEdit, onUnpublish, onArchive }) {
   const [category, setCategory] = useState('all')
   const [status, setStatus] = useState('all')
 
@@ -13,7 +24,8 @@ function CourseBrowser({ courses, selectedId, onSelect }) {
     (category === 'all' || course.category === category) &&
     (status === 'all' || course.status === status),
   )
-  const selectedCourse = filteredCourses.find((course) => course.listId === selectedId)
+  const selectedCourse = courses.find((course) => course.listId === selectedId)
+  const selectionOutsideFilters = selectedCourse && !filteredCourses.some((course) => course.listId === selectedId)
 
   return (
     <>
@@ -40,9 +52,9 @@ function CourseBrowser({ courses, selectedId, onSelect }) {
         </p>
       )}
       {courses.length === 0 ? (
-        <p>No courses were returned.</p>
+        <p role="status">No courses were returned.</p>
       ) : filteredCourses.length === 0 ? (
-        <p>No courses match these filters.</p>
+        <p role="status">No courses match these filters.</p>
       ) : (
         <ul>
           {filteredCourses.map((course) => (
@@ -54,13 +66,19 @@ function CourseBrowser({ courses, selectedId, onSelect }) {
               >
                 {course.title}
               </button>{' '}
-              ({course.category || 'category unavailable'}, {course.status || 'status unavailable'})
+              ({course.category || 'category unavailable'}, {course.level || 'level unavailable'}, {course.status || 'status unavailable'}, assigned trainer: {trainerFromCourse(course)})
               {course.enrollmentStatus && `, enrollment: ${course.enrollmentStatus}`}
             </li>
           ))}
         </ul>
       )}
-      {selectedCourse && <CourseDetails course={selectedCourse} />}
+      {selectedCourse && (
+        <>
+          {selectionOutsideFilters && <p role="status">The selected course is outside the current filters.</p>}
+          <CourseDetails course={selectedCourse} trainer={trainerFromCourse(selectedCourse)} pending={pending} onEdit={onEdit}
+            onUnpublish={onUnpublish} onArchive={onArchive} />
+        </>
+      )}
     </>
   )
 }
