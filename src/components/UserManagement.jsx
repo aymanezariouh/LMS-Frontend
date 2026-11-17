@@ -19,8 +19,7 @@ function UserManagement({ currentUser }) {
         The published API has no admin user directory or learner management routes.
         Only your own profile is available from the server. No account changes can be sent.
       </p>
-      <button type="button" disabled>Load all users (API unavailable)</button>{' '}
-      <button type="button" disabled>Retry user list (API unavailable)</button>
+      <button type="button" disabled>Load all users (API unavailable)</button>
       <UserBrowser
         users={users}
         selectedId={selectedId}
