@@ -2,20 +2,25 @@ import { useState } from 'react'
 import CourseBrowser from './CourseBrowser.jsx'
 import CourseForm from './CourseForm.jsx'
 
-function CourseSection({ headingId, title, description, result, selectedId, selectionNotice, onSelect, onLoad,
-  canManage = false, mutationResult, onMutate, onResetMutation }) {
+function CourseSection(props) {
   const [formMode, setFormMode] = useState(null)
   const [editingCourse, setEditingCourse] = useState(null)
-  const pending = mutationResult?.status === 'pending'
+  const pending = props.mutationResult && props.mutationResult.status === 'pending'
 
-  function openForm(mode, course = null) {
-    onResetMutation?.()
-    setEditingCourse(course)
+  function openForm(mode, course) {
+    if (props.onResetMutation) props.onResetMutation()
+    setEditingCourse(course || null)
     setFormMode(mode)
   }
 
+  function createCourse() { openForm('create') }
+  function editCourse(course) { openForm('edit', course) }
+  function cancelForm() { openForm(null) }
+
   async function submitCourse(body) {
-    const succeeded = await onMutate(formMode, editingCourse?.listId, body)
+    let courseId = null
+    if (editingCourse) courseId = editingCourse.listId
+    const succeeded = await props.onMutate(formMode, courseId, body)
     if (succeeded) {
       setFormMode(null)
       setEditingCourse(null)
@@ -23,49 +28,74 @@ function CourseSection({ headingId, title, description, result, selectedId, sele
   }
 
   function confirmChange(action, course) {
-    const verb = action === 'archive' ? 'Archive' : action === 'publish' ? 'Publish' : 'Unpublish'
-    if (window.confirm(`${verb} "${course.title}"?`)) {
-      onMutate(action, course.listId)
+    let verb = 'Unpublish'
+    if (action === 'archive') verb = 'Archive'
+    if (action === 'publish') verb = 'Publish'
+    if (window.confirm(verb + ' "' + course.title + '"?')) {
+      props.onMutate(action, course.listId)
     }
   }
 
+  function publishCourse(course) { confirmChange('publish', course) }
+  function unpublishCourse(course) { confirmChange('unpublish', course) }
+  function archiveCourse(course) { confirmChange('archive', course) }
+
+  function refreshCourses() {
+    if (props.onResetMutation) props.onResetMutation()
+    props.onLoad()
+  }
+
+  let loadText = 'Load courses'
+  if (props.result.status === 'error') loadText = 'Retry'
+  if (props.result.status === 'success') loadText = 'Refresh'
+  if (props.result.status === 'loading') loadText = 'Loading…'
+
+  let formError = ''
+  if (props.mutationResult && props.mutationResult.status === 'error') {
+    formError = props.mutationResult.error
+  }
+  let formKey = 'create'
+  if (formMode === 'edit' && editingCourse) formKey = editingCourse.listId
+
+  let browser = null
+  if (props.result.status === 'success') {
+    let edit = null
+    let publish = null
+    let unpublish = null
+    let archive = null
+    if (props.canManage) {
+      edit = editCourse
+      publish = publishCourse
+      unpublish = unpublishCourse
+      archive = archiveCourse
+    }
+    browser = <CourseBrowser courses={props.result.items} selectedId={props.selectedId}
+      onSelect={props.onSelect} pending={pending || formMode !== null}
+      onEdit={edit} onPublish={publish} onUnpublish={unpublish} onArchive={archive} />
+  }
+
   return (
-    <section aria-labelledby={headingId}>
-      <h3 id={headingId}>{title}</h3>
-      {description && <p>{description}</p>}
-      <button type="button" onClick={() => { onResetMutation?.(); onLoad() }}
-        disabled={result.status === 'loading' || pending}>
-        {result.status === 'error' ? 'Retry' : result.status === 'success' ? 'Refresh' :
-          result.status === 'loading' ? 'Loading…' : 'Load courses'}
-      </button>
-      {canManage && (
-        <p>
-          <button type="button" disabled={pending || formMode !== null || result.status === 'loading'}
-            onClick={() => openForm('create')}>Create course draft</button>
-        </p>
-      )}
-      {mutationResult?.status === 'success' && <p role="status">{mutationResult.message}</p>}
-      {mutationResult?.status === 'error' && !formMode && (
-        <p role="alert">{mutationResult.error}</p>
-      )}
-      {selectionNotice && <p role="status">{selectionNotice}</p>}
-      {formMode && (
-        <CourseForm key={formMode === 'edit' ? editingCourse.listId : 'create'}
-          mode={formMode} course={editingCourse} pending={pending}
-          error={mutationResult?.status === 'error' ? mutationResult.error : ''}
-          onSubmit={submitCourse} onCancel={() => openForm(null)} />
-      )}
-      {result.status === 'idle' && <p>Choose Load courses to request the latest data.</p>}
-      {result.status === 'loading' && <p role="status">Loading courses…</p>}
-      {result.status === 'error' && <p role="alert">{result.error}</p>}
-      {result.status === 'success' && (
-        <CourseBrowser courses={result.items} selectedId={selectedId} onSelect={onSelect}
-          pending={pending || formMode !== null}
-          onEdit={canManage ? (course) => openForm('edit', course) : undefined}
-          onPublish={canManage ? (course) => confirmChange('publish', course) : undefined}
-          onUnpublish={canManage ? (course) => confirmChange('unpublish', course) : undefined}
-          onArchive={canManage ? (course) => confirmChange('archive', course) : undefined} />
-      )}
+    <section aria-labelledby={props.headingId}>
+      <h3 id={props.headingId}>{props.title}</h3>
+      {props.description && <p>{props.description}</p>}
+      <button type="button" onClick={refreshCourses}
+        disabled={props.result.status === 'loading' || pending}>{loadText}</button>
+      {props.canManage && <p><button type="button" onClick={createCourse}
+        disabled={pending || formMode !== null || props.result.status === 'loading'}>
+        Create course draft
+      </button></p>}
+      {props.mutationResult && props.mutationResult.status === 'success' &&
+        <p role="status">{props.mutationResult.message}</p>}
+      {props.mutationResult && props.mutationResult.status === 'error' && !formMode &&
+        <p role="alert">{props.mutationResult.error}</p>}
+      {props.selectionNotice && <p role="status">{props.selectionNotice}</p>}
+      {formMode && <CourseForm key={formKey}
+        mode={formMode} course={editingCourse} pending={pending} error={formError}
+        onSubmit={submitCourse} onCancel={cancelForm} />}
+      {props.result.status === 'idle' && <p>Choose Load courses to request the latest data.</p>}
+      {props.result.status === 'loading' && <p role="status">Loading courses…</p>}
+      {props.result.status === 'error' && <p role="alert">{props.result.error}</p>}
+      {browser}
     </section>
   )
 }

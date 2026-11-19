@@ -1,8 +1,17 @@
 import UserManagement from './UserManagement.jsx'
 import CourseSection from './CourseSection.jsx'
 
-function AdminLayout({ currentView, currentUser, courseResult, selectedId, selectionNotice, onSelectCourse,
-  onLoadCourses, mutationResult, onMutateCourse, onResetMutation }) {
+function AdminLayout(props) {
+  const currentView = props.currentView
+  const currentUser = props.currentUser
+  const courseResult = props.courseResult
+  const selectedId = props.selectedId
+  const selectionNotice = props.selectionNotice
+  const onSelectCourse = props.onSelectCourse
+  const onLoadCourses = props.onLoadCourses
+  const mutationResult = props.mutationResult
+  const onMutateCourse = props.onMutateCourse
+  const onResetMutation = props.onResetMutation
   return (
     <section aria-labelledby="admin-heading">
       <h2 id="admin-heading">Admin layout</h2>

@@ -1,15 +1,25 @@
 import { useState } from 'react'
 
-function CourseForm({ mode, course, pending, error, onSubmit, onCancel }) {
+function CourseForm(props) {
+  const mode = props.mode
+  const course = props.course
+  const pending = props.pending
+  const error = props.error
+  const onSubmit = props.onSubmit
+  const onCancel = props.onCancel
   const isEdit = mode === 'edit'
-  const [title, setTitle] = useState(isEdit ? course.title : '')
+  let startingTitle = ''
+  let startingDuration = ''
+  if (isEdit) {
+    startingTitle = course.title
+    if (course.estimatedDuration != null) startingDuration = String(course.estimatedDuration)
+  }
+  const [title, setTitle] = useState(startingTitle)
   const [description, setDescription] = useState('')
   const [objectives, setObjectives] = useState('')
   const [level, setLevel] = useState('beginner')
   const [category, setCategory] = useState('')
-  const [estimatedDuration, setEstimatedDuration] = useState(
-    isEdit && course.estimatedDuration != null ? String(course.estimatedDuration) : '',
-  )
+  const [estimatedDuration, setEstimatedDuration] = useState(startingDuration)
   const [validationError, setValidationError] = useState('')
 
   function handleSubmit(event) {
@@ -17,7 +27,8 @@ function CourseForm({ mode, course, pending, error, onSubmit, onCancel }) {
     if (pending) return
 
     const trimmedTitle = title.trim()
-    const duration = estimatedDuration === '' ? null : Number(estimatedDuration)
+    let duration = null
+    if (estimatedDuration !== '') duration = Number(estimatedDuration)
     if (!trimmedTitle || (!isEdit && (!description.trim() || !category.trim()))) {
       setValidationError('Fill in the required course fields.')
       return
@@ -34,7 +45,7 @@ function CourseForm({ mode, course, pending, error, onSubmit, onCancel }) {
       if (duration !== null && duration !== course.estimatedDuration) {
         body.estimatedDuration = duration
       }
-      if (Object.keys(body).length === 0) {
+      if (!body.title && !body.estimatedDuration) {
         setValidationError('Change the title or duration before saving.')
         return
       }
@@ -43,10 +54,15 @@ function CourseForm({ mode, course, pending, error, onSubmit, onCancel }) {
         setValidationError('Duration is required.')
         return
       }
+      const objectiveList = []
+      for (const line of objectives.split('\n')) {
+        const item = line.trim()
+        if (item) objectiveList.push(item)
+      }
       body = {
         title: trimmedTitle,
         description: description.trim(),
-        objectives: objectives.split('\n').map((item) => item.trim()).filter(Boolean),
+        objectives: objectiveList,
         level,
         category: category.trim(),
         estimatedDuration: duration,
@@ -56,32 +72,47 @@ function CourseForm({ mode, course, pending, error, onSubmit, onCancel }) {
     onSubmit(body)
   }
 
+  function changeTitle(event) { setTitle(event.target.value) }
+  function changeDescription(event) { setDescription(event.target.value) }
+  function changeObjectives(event) { setObjectives(event.target.value) }
+  function changeLevel(event) { setLevel(event.target.value) }
+  function changeCategory(event) { setCategory(event.target.value) }
+  function changeDuration(event) { setEstimatedDuration(event.target.value) }
+
+  let heading = 'Create course'
+  let submitText = 'Create draft'
+  if (isEdit) {
+    heading = 'Edit course'
+    submitText = 'Save changes'
+  }
+  if (pending) submitText = 'Saving…'
+
   return (
     <form onSubmit={handleSubmit} aria-labelledby="course-form-heading">
-      <h4 id="course-form-heading">{isEdit ? 'Edit course' : 'Create course'}</h4>
+      <h4 id="course-form-heading">{heading}</h4>
       {isEdit && <p>The documented PATCH example shows title and estimated duration. Other editable fields need backend confirmation.</p>}
       {!isEdit && <p>New courses start as drafts. These form checks are basic frontend checks; the API does not document exact field validation.</p>}
       <p>
         <label htmlFor="course-title">Title</label>{' '}
         <input id="course-title" name="title" required disabled={pending} value={title}
-          onChange={(event) => setTitle(event.target.value)} />
+          onChange={changeTitle} />
       </p>
       {!isEdit && (
         <>
           <p>
             <label htmlFor="course-description">Description</label>{' '}
             <textarea id="course-description" name="description" required disabled={pending}
-              value={description} onChange={(event) => setDescription(event.target.value)} />
+              value={description} onChange={changeDescription} />
           </p>
           <p>
             <label htmlFor="course-objectives">Objectives (one per line)</label>{' '}
             <textarea id="course-objectives" name="objectives" disabled={pending}
-              value={objectives} onChange={(event) => setObjectives(event.target.value)} />
+              value={objectives} onChange={changeObjectives} />
           </p>
           <p>
             <label htmlFor="course-level">Level</label>{' '}
             <select id="course-level" name="level" disabled={pending} value={level}
-              onChange={(event) => setLevel(event.target.value)}>
+              onChange={changeLevel}>
               <option value="beginner">Beginner</option>
               <option value="intermediate">Intermediate</option>
               <option value="advanced">Advanced</option>
@@ -90,7 +121,7 @@ function CourseForm({ mode, course, pending, error, onSubmit, onCancel }) {
           <p>
             <label htmlFor="course-form-category">Category</label>{' '}
             <input id="course-form-category" name="category" required disabled={pending}
-              value={category} onChange={(event) => setCategory(event.target.value)} />
+              value={category} onChange={changeCategory} />
           </p>
         </>
       )}
@@ -98,12 +129,12 @@ function CourseForm({ mode, course, pending, error, onSubmit, onCancel }) {
         <label htmlFor="course-duration">Estimated duration (minutes)</label>{' '}
         <input id="course-duration" name="estimatedDuration" type="number" min="1" step="1"
           required={!isEdit} disabled={pending} value={estimatedDuration}
-          onChange={(event) => setEstimatedDuration(event.target.value)} />
+          onChange={changeDuration} />
       </p>
       {validationError && <p role="alert">{validationError}</p>}
       {error && <p role="alert">{error}</p>}
       {pending && <p role="status">Saving course…</p>}
-      <button type="submit" disabled={pending}>{pending ? 'Saving…' : isEdit ? 'Save changes' : 'Create draft'}</button>{' '}
+      <button type="submit" disabled={pending}>{submitText}</button>{' '}
       <button type="button" onClick={onCancel} disabled={pending}>Cancel</button>
     </form>
   )

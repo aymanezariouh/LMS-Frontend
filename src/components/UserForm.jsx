@@ -1,8 +1,21 @@
 import { useState } from 'react'
 
-function UserForm({ mode, user, canSubmit, pending, error, onSubmit, onCancel }) {
-  const [name, setName] = useState(user?.name || '')
-  const [email, setEmail] = useState(user?.email || '')
+function UserForm(props) {
+  const mode = props.mode
+  const user = props.user
+  const canSubmit = props.canSubmit
+  const pending = props.pending
+  const error = props.error
+  const onSubmit = props.onSubmit
+  const onCancel = props.onCancel
+  let startingName = ''
+  let startingEmail = ''
+  if (user) {
+    startingName = user.name || ''
+    startingEmail = user.email || ''
+  }
+  const [name, setName] = useState(startingName)
+  const [email, setEmail] = useState(startingEmail)
   const [validationError, setValidationError] = useState('')
   const [draftValid, setDraftValid] = useState(false)
   const isEdit = mode === 'edit'
@@ -34,16 +47,37 @@ function UserForm({ mode, user, canSubmit, pending, error, onSubmit, onCancel })
     const nextName = name.trim()
     const nextEmail = email.trim()
     setDraftValid(false)
-    onSubmit?.({ name: nextName, email: nextEmail })
+    if (onSubmit) onSubmit({ name: nextName, email: nextEmail })
   }
 
   function handleValidate(event) {
     setDraftValid(validateDraft(event.currentTarget.form))
   }
 
+  function changeName(event) {
+    setName(event.target.value)
+    setDraftValid(false)
+    setValidationError('')
+  }
+
+  function changeEmail(event) {
+    setEmail(event.target.value)
+    setDraftValid(false)
+    setValidationError('')
+  }
+
+  let heading = 'Create learner'
+  let saveText = 'Create learner'
+  if (isEdit) {
+    heading = 'Edit learner'
+    saveText = 'Save changes'
+  }
+  if (!canSubmit) saveText = 'Save learner (unavailable)'
+  if (pending) saveText = 'Saving…'
+
   return (
     <form onSubmit={handleSubmit} aria-labelledby="user-form-heading">
-      <h4 id="user-form-heading">{isEdit ? 'Edit learner' : 'Create learner'} form draft</h4>
+      <h4 id="user-form-heading">{heading} form draft</h4>
       <p>Role: learner. The backend has not documented admin create/edit fields or validation rules, so saving is disabled.</p>
       <p>
         <label htmlFor="learner-name">Name</label>{' '}
@@ -54,11 +88,7 @@ function UserForm({ mode, user, canSubmit, pending, error, onSubmit, onCancel })
           required
           disabled={pending}
           value={name}
-          onChange={(event) => {
-            setName(event.target.value)
-            setDraftValid(false)
-            setValidationError('')
-          }}
+          onChange={changeName}
         />
       </p>
       <p>
@@ -70,11 +100,7 @@ function UserForm({ mode, user, canSubmit, pending, error, onSubmit, onCancel })
           required
           disabled={pending}
           value={email}
-          onChange={(event) => {
-            setEmail(event.target.value)
-            setDraftValid(false)
-            setValidationError('')
-          }}
+          onChange={changeEmail}
         />
       </p>
       {validationError && <p role="alert">{validationError}</p>}
@@ -83,7 +109,7 @@ function UserForm({ mode, user, canSubmit, pending, error, onSubmit, onCancel })
       {pending && <p role="status">Saving learner…</p>}
       <button type="button" onClick={handleValidate} disabled={pending}>Validate draft</button>{' '}
       <button type="submit" disabled={!canSubmit || pending}>
-        {pending ? 'Saving…' : !canSubmit ? 'Save learner (unavailable)' : isEdit ? 'Save changes' : 'Create learner'}
+        {saveText}
       </button>{' '}
       <button type="button" onClick={onCancel} disabled={pending}>Cancel</button>
     </form>

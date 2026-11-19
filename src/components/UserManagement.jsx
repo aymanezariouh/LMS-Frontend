@@ -3,14 +3,24 @@ import UserBrowser from './UserBrowser.jsx'
 import UserDetails from './UserDetails.jsx'
 import UserForm from './UserForm.jsx'
 
-function UserManagement({ currentUser }) {
+function UserManagement(props) {
+  const currentUser = props.currentUser
   const [selectedId, setSelectedId] = useState(null)
   const [showForm, setShowForm] = useState(false)
 
   // /profiles/me provides only the signed-in account, not an admin user directory.
-  const profileId = currentUser?._id || currentUser?.id
-  const users = profileId ? [{ ...currentUser, id: profileId }] : []
-  const selectedUser = users.find((user) => user.id === selectedId)
+  const profileId = currentUser._id || currentUser.id
+  const users = []
+  let selectedUser = null
+  if (profileId) {
+    const profile = Object.assign({}, currentUser)
+    profile.id = profileId
+    users.push(profile)
+    if (selectedId === profileId) selectedUser = profile
+  }
+
+  function openForm() { setShowForm(true) }
+  function closeForm() { setShowForm(false) }
 
   return (
     <section aria-labelledby="user-management-heading">
@@ -36,7 +46,7 @@ function UserManagement({ currentUser }) {
         />
       )}
       {!showForm && (
-        <button type="button" onClick={() => setShowForm(true)}>
+        <button type="button" onClick={openForm}>
           Open learner form draft
         </button>
       )}
@@ -45,7 +55,7 @@ function UserManagement({ currentUser }) {
           mode="create"
           canSubmit={false}
           pending={false}
-          onCancel={() => setShowForm(false)}
+          onCancel={closeForm}
         />
       )}
     </section>

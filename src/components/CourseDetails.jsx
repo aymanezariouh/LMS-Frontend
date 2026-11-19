@@ -1,4 +1,16 @@
-function CourseDetails({ course, trainer, pending, onEdit, onPublish, onUnpublish, onArchive }) {
+function CourseDetails(props) {
+  const course = props.course
+  const trainer = props.trainer
+  const pending = props.pending
+  const onEdit = props.onEdit
+  const onPublish = props.onPublish
+  const onUnpublish = props.onUnpublish
+  const onArchive = props.onArchive
+  function editCourse() { onEdit(course) }
+  function publishCourse() { onPublish(course) }
+  function unpublishCourse() { onUnpublish(course) }
+  function archiveCourse() { onArchive(course) }
+
   return (
     <section aria-labelledby="course-details-heading">
       <h4 id="course-details-heading">Course details</h4>
@@ -23,19 +35,19 @@ function CourseDetails({ course, trainer, pending, onEdit, onPublish, onUnpublis
       </dl>
       {onEdit && (
         <p>
-          <button type="button" disabled={pending} onClick={() => onEdit(course)}>Edit course</button>{' '}
+          <button type="button" disabled={pending} onClick={editCourse}>Edit course</button>{' '}
           {course.status === 'draft' && (
-            <button type="button" disabled={pending} onClick={() => onPublish(course)}>
+            <button type="button" disabled={pending} onClick={publishCourse}>
               Publish course
             </button>
           )}{' '}
           {course.status === 'published' && (
-            <button type="button" disabled={pending} onClick={() => onUnpublish(course)}>
+            <button type="button" disabled={pending} onClick={unpublishCourse}>
               Unpublish course
             </button>
           )}{' '}
           {course.status !== 'archived' && (
-            <button type="button" disabled={pending} onClick={() => onArchive(course)}>
+            <button type="button" disabled={pending} onClick={archiveCourse}>
               Archive course
             </button>
           )}

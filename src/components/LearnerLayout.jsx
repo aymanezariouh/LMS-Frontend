@@ -1,6 +1,15 @@
 import CourseSection from './CourseSection.jsx'
 
-function LearnerLayout({ user, currentView, catalogResult, enrollmentResult, selectedId, selectionNotice, onSelectCourse, onLoadCatalog, onLoadEnrollments }) {
+function LearnerLayout(props) {
+  const user = props.user
+  const currentView = props.currentView
+  const catalogResult = props.catalogResult
+  const enrollmentResult = props.enrollmentResult
+  const selectedId = props.selectedId
+  const selectionNotice = props.selectionNotice
+  const onSelectCourse = props.onSelectCourse
+  const onLoadCatalog = props.onLoadCatalog
+  const onLoadEnrollments = props.onLoadEnrollments
   return (
     <section aria-labelledby="learner-heading">
       <h2 id="learner-heading">Learner space</h2>

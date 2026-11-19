@@ -3,33 +3,48 @@ import AppShell from './components/AppShell.jsx'
 import AdminLayout from './components/AdminLayout.jsx'
 import LearnerLayout from './components/LearnerLayout.jsx'
 import ProtectedView from './components/ProtectedView.jsx'
-import { ApiError, apiRequest } from './services/api.js'
+import { makeApiError, apiRequest } from './services/api.js'
 
-const emptyResult = () => ({ status: 'idle', items: [], error: '' })
-const emptyMutation = () => ({ status: 'idle', error: '', message: '' })
-
-function coursesFromResponse(response, key) {
-  const records = response?.data?.[key]
-  if (!Array.isArray(records)) {
-    throw new ApiError(`The server response is missing ${key}.`, 0)
-  }
-
-  return records.map((record) => {
-    const isEnrollment = key === 'enrollments'
-    const course = isEnrollment ? record?.course : record
-    // Select by the course ID, even when the list came from enrolment records.
-    const listId = course?._id || course?.id
-    if (typeof listId !== 'string' || !listId || typeof course?.title !== 'string') {
-      throw new ApiError(`The server returned an invalid ${isEnrollment ? 'enrolment' : 'course'}.`, 0)
-    }
-
-    return isEnrollment
-      ? { ...course, listId, enrollmentStatus: record.status, enrolledAt: record.enrolledAt }
-      : { ...course, listId }
-  })
+function emptyResult() {
+  return { status: 'idle', items: [], error: '' }
 }
 
-function LoginForm({ onLogin }) {
+function emptyMutation() {
+  return { status: 'idle', error: '', message: '' }
+}
+
+function readCourses(response, key) {
+  if (!response || !response.data || !Array.isArray(response.data[key])) {
+    throw makeApiError('The server response is missing ' + key + '.', 0)
+  }
+  const items = []
+  for (const record of response.data[key]) {
+    let course = record
+    if (key === 'enrollments') {
+      course = null
+      if (record) course = record.course
+    }
+    let recordName = 'course'
+    if (key === 'enrollments') recordName = 'enrolment'
+    if (!course || typeof course !== 'object') {
+      throw makeApiError('The server returned an invalid ' + recordName + '.', 0)
+    }
+    const id = course._id || course.id
+    if (typeof id !== 'string' || !id || typeof course.title !== 'string') {
+      throw makeApiError('The server returned an invalid ' + recordName + '.', 0)
+    }
+    const item = Object.assign({}, course)
+    item.listId = id
+    if (key === 'enrollments') {
+      item.enrollmentStatus = record.status
+      item.enrolledAt = record.enrolledAt
+    }
+    items.push(item)
+  }
+  return items
+}
+
+function LoginForm(props) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -38,91 +53,66 @@ function LoginForm({ onLogin }) {
   async function handleSubmit(event) {
     event.preventDefault()
     if (loading) return
-
     setLoading(true)
     setError('')
     let nextSession = null
-
     try {
-      const response = await apiRequest('/auth/login', {
-        method: 'POST',
-        body: { email, password },
+      const login = await apiRequest('/auth/login', {
+        method: 'POST', body: { email: email, password: password },
       })
-
-      // Login currently returns a token and only a user ID. The profile supplies the role.
-      const token = response?.token
-      if (typeof token !== 'string' || !token) {
-        throw new ApiError('The login response is missing a token.', 0)
+      if (!login || typeof login.token !== 'string' || !login.token) {
+        throw makeApiError('The login response is missing a token.', 0)
       }
-
-      const profile = await apiRequest('/profiles/me', { token })
-      const user = profile?.data?.user
-      if (
-        !user || typeof user !== 'object' || Array.isArray(user) ||
-        typeof user.role !== 'string' || !user.role.trim()
-      ) {
-        throw new ApiError('The profile response is missing a user role.', 0)
+      const profile = await apiRequest('/profiles/me', { token: login.token })
+      const user = profile && profile.data && profile.data.user
+      if (!user || typeof user !== 'object' || Array.isArray(user) ||
+          typeof user.role !== 'string' || !user.role.trim()) {
+        throw makeApiError('The profile response is missing a user role.', 0)
       }
-      if (typeof user.accountStatus === 'string' && user.accountStatus.trim().toLowerCase() !== 'active') {
-        throw new ApiError('This account is not active. Contact an administrator.', 403)
+      if (typeof user.accountStatus === 'string' &&
+          user.accountStatus.trim().toLowerCase() !== 'active') {
+        throw makeApiError('This account is not active. Contact an administrator.', 403)
       }
-
-      nextSession = { token, user }
+      nextSession = { token: login.token, user: user }
     } catch (requestError) {
-      setError(requestError instanceof ApiError
-        ? requestError.message
-        : 'Login failed. Please try again.')
+      if (requestError && requestError.isApiError) setError(requestError.message)
+      else setError('Login failed. Please try again.')
     } finally {
       setPassword('')
       setLoading(false)
     }
-
-    if (nextSession) onLogin(nextSession)
+    if (nextSession) props.onLogin(nextSession)
   }
 
+  function changeEmail(event) { setEmail(event.target.value) }
+  function changePassword(event) { setPassword(event.target.value) }
+
+  let buttonText = 'Log in'
+  let loadingText = ''
+  if (loading) {
+    buttonText = 'Logging in…'
+    loadingText = 'Logging in…'
+  }
   return (
     <section aria-labelledby="login-heading">
       <h2 id="login-heading">Log in</h2>
       <form onSubmit={handleSubmit}>
-        <p>
-          <label htmlFor="email">Email</label>{' '}
-          <input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            autoFocus
-            required
-            disabled={loading}
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </p>
-        <p>
-          <label htmlFor="password">Password</label>{' '}
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            disabled={loading}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </p>
-        <button type="submit" disabled={loading}>
-          {loading ? 'Logging in…' : 'Log in'}
-        </button>
+        <p><label htmlFor="email">Email</label>{' '}
+          <input id="email" name="email" type="email" autoComplete="email" autoFocus
+            required disabled={loading} value={email} onChange={changeEmail} /></p>
+        <p><label htmlFor="password">Password</label>{' '}
+          <input id="password" name="password" type="password" autoComplete="current-password"
+            required disabled={loading} value={password} onChange={changePassword} /></p>
+        <button type="submit" disabled={loading}>{buttonText}</button>
       </form>
-      <p role="status">{loading ? 'Logging in…' : ''}</p>
+      <p role="status">{loadingText}</p>
       {error && <p role="alert">{error}</p>}
     </section>
   )
 }
 
 function App() {
-  // Keep the server-issued token and user only in memory at the top of the app.
+  // The token stays in memory. Logging out cancels old requests.
   const [session, setSession] = useState(null)
   const [currentView, setCurrentView] = useState('login')
   const [adminCourses, setAdminCourses] = useState(emptyResult)
@@ -131,196 +121,199 @@ function App() {
   const [courseMutation, setCourseMutation] = useState(emptyMutation)
   const [selection, setSelection] = useState({ view: 'login', id: null, notice: '' })
 
-  function handleLogin(nextSession) {
-    const role = nextSession.user.role.trim().toLowerCase()
-    setSession({ ...nextSession, controller: new AbortController() })
+  function resetCourseState() {
     setAdminCourses(emptyResult())
     setCatalogCourses(emptyResult())
     setMyCourses(emptyResult())
     setCourseMutation(emptyMutation())
-    const view = role === 'admin' ? 'users' : role === 'learner' ? 'my-courses' : 'unsupported'
-    setSelection({ view, id: null, notice: '' })
+  }
+
+  function handleLogin(nextSession) {
+    const role = nextSession.user.role.trim().toLowerCase()
+    nextSession.controller = new AbortController()
+    setSession(nextSession)
+    resetCourseState()
+    let view = 'unsupported'
+    if (role === 'admin') view = 'users'
+    if (role === 'learner') view = 'my-courses'
+    setSelection({ view: view, id: null, notice: '' })
     setCurrentView(view)
   }
 
   function handleLogout() {
-    session?.controller.abort()
+    if (session) session.controller.abort()
     setSession(null)
     setCurrentView('login')
-    setAdminCourses(emptyResult())
-    setCatalogCourses(emptyResult())
-    setMyCourses(emptyResult())
-    setCourseMutation(emptyMutation())
+    resetCourseState()
     setSelection({ view: 'login', id: null, notice: '' })
-    // Protected components also unmount, clearing their local filters.
   }
 
   function handleNavigate(view) {
     if (view === currentView) return
     setCurrentView(view)
-    setSelection({ view, id: null, notice: '' })
+    setSelection({ view: view, id: null, notice: '' })
   }
 
-  async function loadCourses(path, key, setResult, view, protectedRequest = true, preferredId = null) {
+  async function loadCourses(path, key, setResult, view, needsToken, preferredId) {
     if (!session || session.controller.signal.aborted) return false
     const signal = session.controller.signal
     setResult({ status: 'loading', items: [], error: '' })
-
     try {
-      const response = await apiRequest(path, {
-        signal,
-        ...(protectedRequest ? { token: session.token, onUnauthorized: handleLogout } : {}),
-      })
-      if (signal.aborted) return
-      const items = coursesFromResponse(response, key)
-      if (signal.aborted) return
-      setResult({ status: 'success', items, error: '' })
-      setSelection((previous) => {
+      const options = { signal: signal }
+      if (needsToken) {
+        options.token = session.token
+        options.onUnauthorized = handleLogout
+      }
+      const response = await apiRequest(path, options)
+      if (signal.aborted) return false
+      const items = readCourses(response, key)
+      if (signal.aborted) return false
+      setResult({ status: 'success', items: items, error: '' })
+      setSelection(function (previous) {
         if (previous.view !== view) return previous
         const id = preferredId || previous.id
         if (!id) return previous
-        return items.some((course) => course.listId === id)
-          ? { view, id, notice: '' }
-          : { view, id: null, notice: 'The selected course is not in the refreshed list, so its selection was cleared.' }
+        for (const course of items) {
+          if (course.listId === id) return { view: view, id: id, notice: '' }
+        }
+        return { view: view, id: null,
+          notice: 'The selected course is not in the refreshed list, so its selection was cleared.' }
       })
       return true
     } catch (requestError) {
       if (signal.aborted) return false
-      setResult({
-        status: 'error',
-        items: [],
-        error: requestError instanceof ApiError
-          ? requestError.message
-          : 'Unable to load courses. Please try again.',
-      })
+      let message = 'Unable to load courses. Please try again.'
+      if (requestError && requestError.isApiError) message = requestError.message
+      setResult({ status: 'error', items: [], error: message })
       return false
     }
+  }
+
+  function loadAdminCourses() {
+    return loadCourses('/trainer/Courses', 'courses', setAdminCourses, 'courses', true)
+  }
+  function loadCatalog() {
+    return loadCourses('/courses', 'courses', setCatalogCourses, 'catalog', false)
+  }
+  function loadMyCourses() {
+    return loadCourses('/enrollments/me', 'enrollments', setMyCourses, 'my-courses', true)
   }
 
   async function mutateCourse(action, courseId, body) {
-    if (!session || session.controller.signal.aborted || courseMutation.status === 'pending') {
-      return false
+    if (!session || session.controller.signal.aborted || courseMutation.status === 'pending') return false
+    let path = ''
+    let method = 'PATCH'
+    if (action === 'create') {
+      path = '/courses'
+      method = 'POST'
+    } else if (courseId) {
+      const coursePath = '/courses/' + encodeURIComponent(courseId)
+      if (action === 'edit') path = coursePath
+      if (action === 'publish') path = coursePath + '/publish'
+      if (action === 'unpublish') path = coursePath + '/unpublish'
+      if (action === 'archive') path = coursePath + '/archived'
     }
-    const signal = session.controller.signal
-    const coursePath = courseId ? `/courses/${encodeURIComponent(courseId)}` : ''
-    const paths = {
-      create: '/courses',
-      edit: coursePath,
-      publish: `${coursePath}/publish`,
-      unpublish: `${coursePath}/unpublish`,
-      archive: `${coursePath}/archived`,
-    }
-    if (!Object.hasOwn(paths, action) || (action !== 'create' && !courseId)) return false
-    const path = paths[action]
-    setCourseMutation({ status: 'pending', error: '', message: '' })
+    if (!path) return false
 
+    const signal = session.controller.signal
+    setCourseMutation({ status: 'pending', error: '', message: '' })
     try {
-      const response = await apiRequest(path, {
-        method: action === 'create' ? 'POST' : 'PATCH',
-        ...(body ? { body } : {}),
-        token: session.token,
-        signal,
-        onUnauthorized: handleLogout,
-      })
+      const options = { method: method, token: session.token,
+        signal: signal, onUnauthorized: handleLogout }
+      if (body) options.body = body
+      const response = await apiRequest(path, options)
       if (signal.aborted) return false
-      if (!response?.data?.course || typeof response.data.course !== 'object') {
-        throw new ApiError('The server did not confirm the course change.', 0)
+      if (!response || !response.data || !response.data.course ||
+          typeof response.data.course !== 'object') {
+        throw makeApiError('The server did not confirm the course change.', 0)
       }
 
-      const returnedId = response.data.course._id || response.data.course.id
-      const preferredId = action !== 'create' ? courseId :
-        action === 'create' && typeof returnedId === 'string' ? returnedId : null
-      const refreshed = await loadCourses('/trainer/Courses', 'courses', setAdminCourses, 'courses', true, preferredId)
+      let preferredId = courseId
+      if (action === 'create') {
+        preferredId = response.data.course._id || response.data.course.id
+        if (typeof preferredId !== 'string') preferredId = null
+      }
+      const refreshed = await loadCourses(
+        '/trainer/Courses', 'courses', setAdminCourses, 'courses', true, preferredId,
+      )
       if (signal.aborted) return false
       if (!refreshed) {
-        setCourseMutation({ status: 'error', error: 'Course change confirmed, but the list could not refresh. Choose Retry.', message: '' })
+        setCourseMutation({ status: 'error',
+          error: 'Course change confirmed, but the list could not refresh. Choose Retry.', message: '' })
         return true
       }
-
       if (action === 'create' && !preferredId) {
-        setSelection((previous) => previous.view === 'courses'
-          ? { view: 'courses', id: null, notice: 'The server did not return a course ID. Select the new course from the refreshed list.' }
-          : previous)
+        setSelection(function (previous) {
+          if (previous.view !== 'courses') return previous
+          return { view: 'courses', id: null,
+            notice: 'The server did not return a course ID. Select the new course from the refreshed list.' }
+        })
       }
-
-      const actionMessage = {
-        create: 'created as a draft', edit: 'updated', publish: 'published',
-        unpublish: 'unpublished', archive: 'archived',
-      }
-      setCourseMutation({ status: 'success', error: '', message: `Course ${actionMessage[action]}.` })
+      const messages = { create: 'created as a draft', edit: 'updated', publish: 'published',
+        unpublish: 'unpublished', archive: 'archived' }
+      setCourseMutation({ status: 'success', error: '', message: 'Course ' + messages[action] + '.' })
       return true
     } catch (requestError) {
       if (signal.aborted) return false
-      setCourseMutation({
-        status: 'error',
-        error: requestError instanceof ApiError ? requestError.message : 'Unable to change the course. Please try again.',
-        message: '',
-      })
+      let message = 'Unable to change the course. Please try again.'
+      if (requestError && requestError.isApiError) message = requestError.message
+      setCourseMutation({ status: 'error', error: message, message: '' })
       return false
     }
   }
 
+  function selectAdminCourse(id) { setSelection({ view: 'courses', id: id, notice: '' }) }
+  function selectLearnerCourse(id) { setSelection({ view: currentView, id: id, notice: '' }) }
+  function resetMutation() { setCourseMutation(emptyMutation()) }
+
   if (!session) {
-    return (
-      <main>
-        <h1>EduLearn LMS</h1>
-        <LoginForm onLogin={handleLogin} />
-      </main>
-    )
+    return <main><h1>EduLearn LMS</h1><LoginForm onLogin={handleLogin} /></main>
   }
 
   const role = session.user.role.trim().toLowerCase()
-  const selectedId = selection.view === currentView ? selection.id : null
-  const selectionNotice = selection.view === currentView ? selection.notice : ''
-  const navigation = role === 'admin'
-    ? [{ id: 'users', label: 'Users' }, { id: 'courses', label: 'Courses' }]
-    : role === 'learner'
-      ? [{ id: 'my-courses', label: 'My courses' }, { id: 'catalog', label: 'Published courses' }]
-      : []
+  let selectedId = null
+  let selectionNotice = ''
+  if (selection.view === currentView) {
+    selectedId = selection.id
+    selectionNotice = selection.notice
+  }
+
+  let navigation = []
+  let page
+  if (role === 'admin') {
+    navigation = [{ id: 'users', label: 'Users' }, { id: 'courses', label: 'Courses' }]
+    page = (
+      <ProtectedView session={session} allowedRoles={['admin']}>
+        <AdminLayout currentView={currentView} currentUser={session.user}
+          courseResult={adminCourses} selectedId={selectedId} selectionNotice={selectionNotice}
+          onSelectCourse={selectAdminCourse} onLoadCourses={loadAdminCourses}
+          mutationResult={courseMutation} onMutateCourse={mutateCourse}
+          onResetMutation={resetMutation} />
+      </ProtectedView>
+    )
+  } else if (role === 'learner') {
+    navigation = [{ id: 'my-courses', label: 'My courses' },
+      { id: 'catalog', label: 'Published courses' }]
+    page = (
+      <ProtectedView session={session} allowedRoles={['learner']}>
+        <LearnerLayout user={session.user} currentView={currentView}
+          catalogResult={catalogCourses} enrollmentResult={myCourses}
+          selectedId={selectedId} selectionNotice={selectionNotice}
+          onSelectCourse={selectLearnerCourse} onLoadCatalog={loadCatalog}
+          onLoadEnrollments={loadMyCourses} />
+      </ProtectedView>
+    )
+  } else {
+    page = <section aria-labelledby="unsupported-role-heading">
+      <h2 id="unsupported-role-heading">Unsupported role</h2>
+      <p>Your account role does not have a view in this frontend yet. Contact an administrator.</p>
+    </section>
+  }
 
   return (
-    <AppShell
-      user={session.user}
-      navigation={navigation}
-      currentView={currentView}
-      onNavigate={handleNavigate}
-      onLogout={handleLogout}
-    >
-      {role === 'admin' ? (
-        <ProtectedView session={session} allowedRoles={['admin']}>
-          <AdminLayout
-            currentView={currentView}
-            currentUser={session.user}
-            courseResult={adminCourses}
-            selectedId={selectedId}
-            selectionNotice={selectionNotice}
-            onSelectCourse={(id) => setSelection({ view: 'courses', id, notice: '' })}
-            onLoadCourses={() => loadCourses('/trainer/Courses', 'courses', setAdminCourses, 'courses')}
-            mutationResult={courseMutation}
-            onMutateCourse={mutateCourse}
-            onResetMutation={() => setCourseMutation(emptyMutation())}
-          />
-        </ProtectedView>
-      ) : role === 'learner' ? (
-        <ProtectedView session={session} allowedRoles={['learner']}>
-          <LearnerLayout
-            user={session.user}
-            currentView={currentView}
-            catalogResult={catalogCourses}
-            enrollmentResult={myCourses}
-            selectedId={selectedId}
-            selectionNotice={selectionNotice}
-            onSelectCourse={(id) => setSelection({ view: currentView, id, notice: '' })}
-            onLoadCatalog={() => loadCourses('/courses', 'courses', setCatalogCourses, 'catalog', false)}
-            onLoadEnrollments={() => loadCourses('/enrollments/me', 'enrollments', setMyCourses, 'my-courses')}
-          />
-        </ProtectedView>
-      ) : (
-        <section aria-labelledby="unsupported-role-heading">
-          <h2 id="unsupported-role-heading">Unsupported role</h2>
-          <p>Your account role does not have a view in this frontend yet. Contact an administrator.</p>
-        </section>
-      )}
+    <AppShell user={session.user} navigation={navigation} currentView={currentView}
+      onNavigate={handleNavigate} onLogout={handleLogout}>
+      {page}
     </AppShell>
   )
 }

@@ -1,9 +1,29 @@
-function AppShell({ user, navigation, currentView, onNavigate, onLogout, children }) {
-  const displayName = typeof user.name === 'string' && user.name
-    ? user.name
-    : typeof user.email === 'string' && user.email
-      ? user.email
-      : 'user'
+function AppShell(props) {
+  const user = props.user
+  const navigation = props.navigation
+  const currentView = props.currentView
+  const onNavigate = props.onNavigate
+  const onLogout = props.onLogout
+  const children = props.children
+  let displayName = 'user'
+  if (typeof user.name === 'string' && user.name) {
+    displayName = user.name
+  } else if (typeof user.email === 'string' && user.email) {
+    displayName = user.email
+  }
+
+  function navigate(event) { onNavigate(event.currentTarget.value) }
+
+  const navigationButtons = []
+  for (let index = 0; index < navigation.length; index += 1) {
+    const item = navigation[index]
+    let currentPage
+    if (currentView === item.id) currentPage = 'page'
+    navigationButtons.push(
+      <button key={item.id} type="button" value={item.id} autoFocus={index === 0}
+        aria-current={currentPage} onClick={navigate}>{item.label}</button>,
+    )
+  }
 
   return (
     <>
@@ -12,17 +32,7 @@ function AppShell({ user, navigation, currentView, onNavigate, onLogout, childre
         <p role="status">Signed in as {displayName}</p>
         {navigation.length > 0 && (
           <nav aria-label="Main navigation">
-            {navigation.map((item, index) => (
-              <button
-                key={item.id}
-                type="button"
-                autoFocus={index === 0}
-                aria-current={currentView === item.id ? 'page' : undefined}
-                onClick={() => onNavigate(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
+            {navigationButtons}
           </nav>
         )}
         <button type="button" onClick={onLogout}>Log out</button>

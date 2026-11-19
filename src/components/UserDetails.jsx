@@ -1,5 +1,15 @@
-function UserDetails({ user, onEdit, onChangeStatus, canEdit, canChangeStatus, pending }) {
+function UserDetails(props) {
+  const user = props.user
+  const onEdit = props.onEdit
+  const onChangeStatus = props.onChangeStatus
+  const canEdit = props.canEdit
+  const canChangeStatus = props.canChangeStatus
+  const pending = props.pending
   const isLearner = user.role === 'learner'
+  let editText = 'Edit learner (unavailable)'
+  let statusText = 'Change account status (unavailable)'
+  if (canEdit) editText = 'Edit learner'
+  if (canChangeStatus) statusText = 'Change account status'
 
   return (
     <section aria-labelledby="user-details-heading">
@@ -13,10 +23,10 @@ function UserDetails({ user, onEdit, onChangeStatus, canEdit, canChangeStatus, p
       {isLearner ? (
         <>
           <button type="button" onClick={onEdit} disabled={!canEdit || pending}>
-            {canEdit ? 'Edit learner' : 'Edit learner (unavailable)'}
+            {editText}
           </button>{' '}
           <button type="button" onClick={onChangeStatus} disabled={!canChangeStatus || pending}>
-            {canChangeStatus ? 'Change account status' : 'Change account status (unavailable)'}
+            {statusText}
           </button>
           {(!canEdit || !canChangeStatus) && (
             <p>Modification is unavailable until admin user routes and permissions are documented.</p>

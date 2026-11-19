@@ -1,5 +1,7 @@
 # EduLearn LMS frontend
 
+New to the code? Start with the [beginner code guide](docs/beginner-code-guide.md).
+
 React/Vite frontend for the documented EduLearn API. It has an Admin course area, a Learner course area, memory-only login, and a clearly labelled Admin user-management limitation. The interface uses semantic HTML and minimal responsive CSS. The original brief is mapped in the [requirements checklist](docs/requirements-checklist.md). The user clarified the delivery deadline as **Saturday**; the original planning documents disagree.
 
 ## Install and run

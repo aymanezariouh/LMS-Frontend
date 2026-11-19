@@ -5,27 +5,75 @@ function trainerFromCourse(course) {
   const trainer = course.trainer
   if (typeof trainer === 'string' && trainer.trim()) return trainer
   if (trainer && typeof trainer === 'object' && !Array.isArray(trainer)) {
-    for (const value of [trainer.name, trainer.email, trainer._id, trainer.id]) {
-      if (typeof value === 'string' && value.trim()) return value
-    }
+    if (typeof trainer.name === 'string' && trainer.name.trim()) return trainer.name
+    if (typeof trainer.email === 'string' && trainer.email.trim()) return trainer.email
+    if (typeof trainer._id === 'string' && trainer._id.trim()) return trainer._id
+    if (typeof trainer.id === 'string' && trainer.id.trim()) return trainer.id
   }
   return 'Not provided by API'
 }
 
-function CourseBrowser({ courses, selectedId, onSelect, pending, onEdit, onPublish, onUnpublish, onArchive }) {
+function CourseBrowser(props) {
+  const courses = props.courses
+  const selectedId = props.selectedId
+  const onSelect = props.onSelect
+  const pending = props.pending
+  const onEdit = props.onEdit
+  const onPublish = props.onPublish
+  const onUnpublish = props.onUnpublish
+  const onArchive = props.onArchive
   const [category, setCategory] = useState('all')
   const [status, setStatus] = useState('all')
 
-  const categories = [...new Set(courses.map((course) => course.category).filter(Boolean))].sort()
-  const statuses = [...new Set(courses.map((course) => course.status).filter(Boolean))].sort()
+  const categories = []
+  const statuses = []
+  const filteredCourses = []
+  let selectedCourse = null
+  let selectedIsVisible = false
 
-  // The request supplied courses; these filters only change the local display.
-  const filteredCourses = courses.filter((course) =>
-    (category === 'all' || course.category === category) &&
-    (status === 'all' || course.status === status),
-  )
-  const selectedCourse = courses.find((course) => course.listId === selectedId)
-  const selectionOutsideFilters = selectedCourse && !filteredCourses.some((course) => course.listId === selectedId)
+  // A plain loop collects filter choices, visible courses, and the selection.
+  for (const course of courses) {
+    if (course.category && !categories.includes(course.category)) categories.push(course.category)
+    if (course.status && !statuses.includes(course.status)) statuses.push(course.status)
+    if (course.listId === selectedId) selectedCourse = course
+
+    const matchesCategory = category === 'all' || course.category === category
+    const matchesStatus = status === 'all' || course.status === status
+    if (matchesCategory && matchesStatus) {
+      filteredCourses.push(course)
+      if (course.listId === selectedId) selectedIsVisible = true
+    }
+  }
+  categories.sort()
+  statuses.sort()
+  const selectionOutsideFilters = selectedCourse && !selectedIsVisible
+
+  function changeCategory(event) { setCategory(event.target.value) }
+  function changeStatus(event) { setStatus(event.target.value) }
+  function selectCourse(event) { onSelect(event.currentTarget.value) }
+
+  const categoryOptions = []
+  for (const item of categories) {
+    categoryOptions.push(<option key={item} value={item}>{item}</option>)
+  }
+  const statusOptions = []
+  for (const item of statuses) {
+    statusOptions.push(<option key={item} value={item}>{item}</option>)
+  }
+  const courseItems = []
+  for (const course of filteredCourses) {
+    courseItems.push(
+      <li key={course.listId}>
+        <button type="button" value={course.listId}
+          aria-pressed={selectedId === course.listId} onClick={selectCourse}>
+          {course.title}
+        </button>{' '}
+        ({course.category || 'category unavailable'}, {course.level || 'level unavailable'},
+        {' '}{course.status || 'status unavailable'}, assigned trainer: {trainerFromCourse(course)})
+        {course.enrollmentStatus && ', enrollment: ' + course.enrollmentStatus}
+      </li>,
+    )
+  }
 
   return (
     <>
@@ -35,19 +83,19 @@ function CourseBrowser({ courses, selectedId, onSelect, pending, onEdit, onPubli
           <select
             id="course-category"
             value={category}
-            onChange={(event) => setCategory(event.target.value)}
+            onChange={changeCategory}
           >
             <option value="all">All categories</option>
-            {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+            {categoryOptions}
           </select>{' '}
           <label htmlFor="course-status">Status</label>{' '}
           <select
             id="course-status"
             value={status}
-            onChange={(event) => setStatus(event.target.value)}
+            onChange={changeStatus}
           >
             <option value="all">All statuses</option>
-            {statuses.map((item) => <option key={item} value={item}>{item}</option>)}
+            {statusOptions}
           </select>
         </p>
       )}
@@ -56,21 +104,7 @@ function CourseBrowser({ courses, selectedId, onSelect, pending, onEdit, onPubli
       ) : filteredCourses.length === 0 ? (
         <p role="status">No courses match these filters.</p>
       ) : (
-        <ul>
-          {filteredCourses.map((course) => (
-            <li key={course.listId}>
-              <button
-                type="button"
-                aria-pressed={selectedId === course.listId}
-                onClick={() => onSelect(course.listId)}
-              >
-                {course.title}
-              </button>{' '}
-              ({course.category || 'category unavailable'}, {course.level || 'level unavailable'}, {course.status || 'status unavailable'}, assigned trainer: {trainerFromCourse(course)})
-              {course.enrollmentStatus && `, enrollment: ${course.enrollmentStatus}`}
-            </li>
-          ))}
-        </ul>
+        <ul>{courseItems}</ul>
       )}
       {selectedCourse && (
         <>

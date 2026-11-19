@@ -1,15 +1,58 @@
 import { useState } from 'react'
 
-function UserBrowser({ users, selectedId, onSelect, title = 'Accounts', emptyMessage = 'No users were returned.' }) {
+function UserBrowser(props) {
+  const users = props.users
+  const selectedId = props.selectedId
+  const onSelect = props.onSelect
+  let title = props.title
+  let emptyMessage = props.emptyMessage
+  if (!title) title = 'Accounts'
+  if (!emptyMessage) emptyMessage = 'No users were returned.'
   const [role, setRole] = useState('all')
   const [status, setStatus] = useState('all')
 
-  const roles = [...new Set(users.map((user) => user.role).filter(Boolean))].sort()
-  const statuses = [...new Set(users.map((user) => user.accountStatus).filter(Boolean))].sort()
-  const filteredUsers = users.filter((user) =>
-    (role === 'all' || user.role === role) &&
-    (status === 'all' || user.accountStatus === status),
-  )
+  const roles = []
+  const statuses = []
+  const filteredUsers = []
+  for (const user of users) {
+    if (user.role && !roles.includes(user.role)) roles.push(user.role)
+    if (user.accountStatus && !statuses.includes(user.accountStatus)) {
+      statuses.push(user.accountStatus)
+    }
+    const matchesRole = role === 'all' || user.role === role
+    const matchesStatus = status === 'all' || user.accountStatus === status
+    if (matchesRole && matchesStatus) filteredUsers.push(user)
+  }
+  roles.sort()
+  statuses.sort()
+
+  function changeRole(event) {
+    setRole(event.target.value)
+    onSelect(null)
+  }
+
+  function changeStatus(event) {
+    setStatus(event.target.value)
+    onSelect(null)
+  }
+
+  function selectUser(event) { onSelect(event.currentTarget.value) }
+
+  const roleOptions = []
+  for (const item of roles) roleOptions.push(<option key={item} value={item}>{item}</option>)
+  const statusOptions = []
+  for (const item of statuses) statusOptions.push(<option key={item} value={item}>{item}</option>)
+  const userItems = []
+  for (const user of filteredUsers) {
+    userItems.push(
+      <li key={user.id}>
+        <button type="button" value={user.id} aria-pressed={selectedId === user.id}
+          onClick={selectUser}>{user.name || 'Name unavailable'}</button>{' '}
+        ({user.email || 'email unavailable'}, {user.role || 'role unavailable'}, {' '}
+        {user.accountStatus || 'status unavailable'})
+      </li>,
+    )
+  }
 
   return (
     <section aria-labelledby="users-heading">
@@ -20,25 +63,19 @@ function UserBrowser({ users, selectedId, onSelect, title = 'Accounts', emptyMes
           <select
             id="user-role"
             value={role}
-            onChange={(event) => {
-              setRole(event.target.value)
-              onSelect(null)
-            }}
+            onChange={changeRole}
           >
             <option value="all">All roles</option>
-            {roles.map((item) => <option key={item} value={item}>{item}</option>)}
+            {roleOptions}
           </select>{' '}
           <label htmlFor="user-status">Account status</label>{' '}
           <select
             id="user-status"
             value={status}
-            onChange={(event) => {
-              setStatus(event.target.value)
-              onSelect(null)
-            }}
+            onChange={changeStatus}
           >
             <option value="all">All statuses</option>
-            {statuses.map((item) => <option key={item} value={item}>{item}</option>)}
+            {statusOptions}
           </select>
         </p>
       )}
@@ -47,21 +84,7 @@ function UserBrowser({ users, selectedId, onSelect, title = 'Accounts', emptyMes
       ) : filteredUsers.length === 0 ? (
         <p role="status">No accounts match these filters.</p>
       ) : (
-        <ul>
-          {filteredUsers.map((user) => (
-            <li key={user.id}>
-              <button
-                type="button"
-                aria-pressed={selectedId === user.id}
-                onClick={() => onSelect(user.id)}
-              >
-                {user.name || 'Name unavailable'}
-              </button>{' '}
-              ({user.email || 'email unavailable'}, {user.role || 'role unavailable'}, {' '}
-              {user.accountStatus || 'status unavailable'})
-            </li>
-          ))}
-        </ul>
+        <ul>{userItems}</ul>
       )}
     </section>
   )
