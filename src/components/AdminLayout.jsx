@@ -14,14 +14,14 @@ function AdminLayout(props) {
   const onResetMutation = props.onResetMutation
   return (
     <section aria-labelledby="admin-heading">
-      <h2 id="admin-heading">Admin layout</h2>
+      <h2 id="admin-heading">{props.role === 'trainer' ? 'Trainer space' : 'Admin layout'}</h2>
       {currentView === 'users' && (
         <UserManagement currentUser={currentUser} />
       )}
       {currentView === 'courses' && (
         <CourseSection
           headingId="admin-courses-heading"
-          title="Admin courses"
+          title={props.role === 'trainer' ? 'Trainer courses' : 'Admin courses'}
           description="Loaded from the documented admin and trainer course endpoint. Draft and archived records appear if the server returns them."
           result={courseResult}
           selectedId={selectedId}
