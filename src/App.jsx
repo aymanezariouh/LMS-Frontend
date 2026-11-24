@@ -1,9 +1,32 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import AppShell from './components/AppShell.jsx'
 import AdminLayout from './components/AdminLayout.jsx'
 import LearnerLayout from './components/LearnerLayout.jsx'
+import CourseSection from './components/CourseSection.jsx'
+import CourseModules from './components/CourseModules.jsx'
+import ProfilePage from './components/ProfilePage.jsx'
+import RegisterForm from './components/RegisterForm.jsx'
 import ProtectedView from './components/ProtectedView.jsx'
 import { makeApiError, apiRequest } from './services/api.js'
+import { pathForView, viewFromPath } from './navigation.js'
+
+function defaultView(role) {
+  if (role === 'admin' || role === 'trainer') return 'courses'
+  if (role === 'learner') return 'my-courses'
+  return 'profile'
+}
+
+function readSavedSession() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('lms-session'))
+    if (!saved || typeof saved.token !== 'string' || !saved.token ||
+        !saved.user || typeof saved.user.role !== 'string') return null
+    return { token: saved.token, user: saved.user, controller: new AbortController() }
+  } catch {
+    sessionStorage.removeItem('lms-session')
+    return null
+  }
+}
 
 function emptyResult() {
   return { status: 'idle', items: [], error: '' }
@@ -107,19 +130,53 @@ function LoginForm(props) {
       </form>
       <p role="status">{loadingText}</p>
       {error && <p role="alert">{error}</p>}
+      <p>New here? <button type="button" onClick={props.onRegister}>Create an account</button></p>
     </section>
   )
 }
 
 function App() {
-  // The token stays in memory. Logging out cancels old requests.
-  const [session, setSession] = useState(null)
-  const [currentView, setCurrentView] = useState('login')
+  const [session, setSession] = useState(readSavedSession)
+  const [currentView, setCurrentView] = useState(() => {
+    const view = viewFromPath(window.location.pathname)
+    if (!session && view !== 'register') return 'login'
+    if (session && (view === 'login' || view === 'register')) {
+      return defaultView(session.user.role.trim().toLowerCase())
+    }
+    return view
+  })
   const [adminCourses, setAdminCourses] = useState(emptyResult)
   const [catalogCourses, setCatalogCourses] = useState(emptyResult)
   const [myCourses, setMyCourses] = useState(emptyResult)
   const [courseMutation, setCourseMutation] = useState(emptyMutation)
   const [selection, setSelection] = useState({ view: 'login', id: null, notice: '' })
+
+  useEffect(() => {
+    const path = pathForView(currentView)
+    if (window.location.pathname !== path) window.history.replaceState({}, '', path)
+  }, [currentView])
+
+  useEffect(() => {
+    function handleBackOrForward() {
+      let view = viewFromPath(window.location.pathname)
+      if (session && (view === 'login' || view === 'register')) {
+        view = defaultView(session.user.role.trim().toLowerCase())
+      }
+      if (!session && view !== 'register') view = 'login'
+      setCurrentView(view)
+      setSelection({ view, id: null, notice: '' })
+    }
+    window.addEventListener('popstate', handleBackOrForward)
+    return () => window.removeEventListener('popstate', handleBackOrForward)
+  }, [session])
+
+  function changeView(view, replace = false) {
+    const path = pathForView(view)
+    if (replace) window.history.replaceState({}, '', path)
+    else window.history.pushState({}, '', path)
+    setCurrentView(view)
+    setSelection({ view, id: null, notice: '' })
+  }
 
   function resetCourseState() {
     setAdminCourses(emptyResult())
@@ -131,27 +188,23 @@ function App() {
   function handleLogin(nextSession) {
     const role = nextSession.user.role.trim().toLowerCase()
     nextSession.controller = new AbortController()
+    sessionStorage.setItem('lms-session', JSON.stringify({ token: nextSession.token, user: nextSession.user }))
     setSession(nextSession)
     resetCourseState()
-    let view = 'unsupported'
-    if (role === 'admin') view = 'users'
-    if (role === 'learner') view = 'my-courses'
-    setSelection({ view: view, id: null, notice: '' })
-    setCurrentView(view)
+    changeView(defaultView(role), true)
   }
 
   function handleLogout() {
     if (session) session.controller.abort()
+    sessionStorage.removeItem('lms-session')
     setSession(null)
-    setCurrentView('login')
     resetCourseState()
-    setSelection({ view: 'login', id: null, notice: '' })
+    changeView('login', true)
   }
 
   function handleNavigate(view) {
     if (view === currentView) return
-    setCurrentView(view)
-    setSelection({ view: view, id: null, notice: '' })
+    changeView(view)
   }
 
   async function loadCourses(path, key, setResult, view, needsToken, preferredId) {
@@ -267,7 +320,11 @@ function App() {
   function resetMutation() { setCourseMutation(emptyMutation()) }
 
   if (!session) {
-    return <main><h1>EduLearn LMS</h1><LoginForm onLogin={handleLogin} /></main>
+    return <main><h1>EduLearn LMS</h1>
+      {currentView === 'register'
+        ? <RegisterForm onLoginLink={() => handleNavigate('login')} />
+        : <LoginForm onLogin={handleLogin} onRegister={() => handleNavigate('register')} />}
+    </main>
   }
 
   const role = session.user.role.trim().toLowerCase()
@@ -280,11 +337,32 @@ function App() {
 
   let navigation = []
   let page
-  if (role === 'admin') {
-    navigation = [{ id: 'users', label: 'Users' }, { id: 'courses', label: 'Courses' }]
+  if (role === 'admin' || role === 'trainer') {
+    navigation = [{ id: 'courses', label: 'Courses' }]
+    if (role === 'admin') navigation.unshift({ id: 'users', label: 'Users' })
+    navigation.push({ id: 'catalog', label: 'Published courses' })
+    navigation.push({ id: 'modules', label: 'Modules' })
+    navigation.push({ id: 'profile', label: 'Profile' })
+  } else if (role === 'learner') {
+    navigation = [{ id: 'my-courses', label: 'My courses' },
+      { id: 'catalog', label: 'Published courses' },
+      { id: 'modules', label: 'Modules' }, { id: 'profile', label: 'Profile' }]
+  }
+
+  if (currentView === 'profile') {
+    page = <ProfilePage user={session.user} />
+  } else if (currentView === 'modules') {
+    page = <CourseModules />
+  } else if (currentView === 'catalog') {
+    page = <CourseSection headingId="published-courses-heading"
+      title="Published courses" description="Published courses loaded from the backend."
+      result={catalogCourses} selectedId={selectedId} selectionNotice={selectionNotice}
+      onSelect={selectLearnerCourse} onLoad={loadCatalog} />
+  } else if (role === 'admin' || role === 'trainer') {
     page = (
-      <ProtectedView session={session} allowedRoles={['admin']}>
+      <ProtectedView session={session} allowedRoles={['admin', 'trainer']}>
         <AdminLayout currentView={currentView} currentUser={session.user}
+          role={role}
           courseResult={adminCourses} selectedId={selectedId} selectionNotice={selectionNotice}
           onSelectCourse={selectAdminCourse} onLoadCourses={loadAdminCourses}
           mutationResult={courseMutation} onMutateCourse={mutateCourse}
@@ -292,8 +370,6 @@ function App() {
       </ProtectedView>
     )
   } else if (role === 'learner') {
-    navigation = [{ id: 'my-courses', label: 'My courses' },
-      { id: 'catalog', label: 'Published courses' }]
     page = (
       <ProtectedView session={session} allowedRoles={['learner']}>
         <LearnerLayout user={session.user} currentView={currentView}
@@ -308,6 +384,10 @@ function App() {
       <h2 id="unsupported-role-heading">Unsupported role</h2>
       <p>Your account role does not have a view in this frontend yet. Contact an administrator.</p>
     </section>
+  }
+
+  if (navigation.length > 0 && !navigation.some((item) => item.id === currentView)) {
+    page = <p role="alert">Access denied.</p>
   }
 
   return (

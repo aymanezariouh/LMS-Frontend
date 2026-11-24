@@ -17,11 +17,15 @@ async function login(role, fetchMock) {
   await screen.findByText(`Signed in as ${role} Example`)
 }
 
-beforeEach(() => vi.stubGlobal('fetch', vi.fn()))
+beforeEach(() => {
+  sessionStorage.clear()
+  window.history.replaceState({}, '', '/')
+  vi.stubGlobal('fetch', vi.fn())
+})
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('LMS session and courses with isolated responses', () => {
-  it('uses the server profile role for admin navigation and memory-only logout', async () => {
+  it('uses the server profile role for admin navigation and clears saved login on logout', async () => {
     const fetchMock = vi.mocked(fetch)
     render(<App />)
     await login('admin', fetchMock)
@@ -29,6 +33,7 @@ describe('LMS session and courses with isolated responses', () => {
     expect(screen.queryByRole('button', { name: 'My courses' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
     expect(screen.getByRole('heading', { name: 'Log in' })).toBeTruthy()
+    expect(sessionStorage.getItem('lms-session')).toBeNull()
     expect(screen.queryByText('Signed in as admin Example')).toBeNull()
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
@@ -103,6 +108,10 @@ describe('LMS session and courses with isolated responses', () => {
     expect(screen.queryByRole('button', { name: 'Course One' })).toBeNull()
     expect(screen.getByText('The selected course is outside the current filters.')).toBeTruthy()
     expect(screen.getByText('Course One', { selector: 'dd' })).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'all' } })
+    fireEvent.change(screen.getByLabelText('Search courses'), { target: { value: 'two' } })
+    expect(screen.queryByRole('button', { name: 'Course One' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Course Two' })).toBeTruthy()
     expect(fetchMock).toHaveBeenCalledTimes(requestsBeforeFilter)
   })
 
@@ -140,5 +149,54 @@ describe('LMS session and courses with isolated responses', () => {
     expect(await screen.findByText('Course published.')).toBeTruthy()
     expect(screen.getByText('published', { selector: 'dd' })).toBeTruthy()
     expect(fetchMock.mock.calls.at(-2)[0]).toMatch(/\/courses\/course-1\/publish$/)
+  })
+
+  it('registers a learner with matching passwords and shows server errors', async () => {
+    const fetchMock = vi.mocked(fetch)
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
+    expect(window.location.pathname).toBe('/register')
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'New Learner' } })
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'new@example.test' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'different' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(screen.getByRole('alert').textContent).toBe('Passwords do not match.')
+    expect(fetchMock).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'password123' } })
+    fetchMock.mockResolvedValueOnce(reply(409, { success: false, message: 'Email already used.' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Email already used.')
+    fetchMock.mockResolvedValueOnce(ok({ user: { id: 'new-id' } }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    expect((await screen.findByRole('status')).textContent).toContain('Account created.')
+    expect(fetchMock.mock.calls.at(-1)[0]).toMatch(/\/auth\/register$/)
+    expect(JSON.parse(fetchMock.mock.calls.at(-1)[1].body)).toEqual({
+      name: 'New Learner', email: 'new@example.test', password: 'password123',
+    })
+  })
+
+  it('restores a session after remount and opens the profile route', async () => {
+    const fetchMock = vi.mocked(fetch)
+    const app = render(<App />)
+    await login('learner', fetchMock)
+    fireEvent.click(screen.getByRole('button', { name: 'Profile' }))
+    expect(window.location.pathname).toBe('/profile')
+    expect(screen.getByRole('heading', { name: 'My profile' })).toBeTruthy()
+    app.unmount()
+    render(<App />)
+    expect(screen.getByText('Signed in as learner Example')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'My profile' })).toBeTruthy()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('lets trainers manage courses but does not show admin users', async () => {
+    const fetchMock = vi.mocked(fetch)
+    render(<App />)
+    await login('trainer', fetchMock)
+    expect(window.location.pathname).toBe('/admin/courses')
+    expect(screen.getByRole('heading', { name: 'Trainer courses' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Create course draft' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Users' })).toBeNull()
   })
 })
