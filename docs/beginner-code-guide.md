@@ -4,10 +4,11 @@ This app uses plain React components, state, functions, `if` statements, and loo
 
 1. `src/main.jsx` puts the app on the page.
 2. `src/App.jsx` handles login, the current page, course data, and logout.
-3. `src/services/api.js` sends requests and turns server errors into readable messages.
-4. `src/components/AdminLayout.jsx` and `LearnerLayout.jsx` choose the content for each role.
-5. `src/components/CourseSection.jsx` manages the course form and list.
-6. `src/components/CourseBrowser.jsx` filters the courses already loaded from the server.
+3. `src/navigation.js` maps each page name to a browser URL.
+4. `src/services/api.js` sends requests and turns server errors into readable messages.
+5. `src/components/AdminLayout.jsx` and `LearnerLayout.jsx` choose the content for each role.
+6. `src/components/CourseSection.jsx` manages the course form and list.
+7. `src/components/CourseBrowser.jsx` searches and filters the courses already loaded from the server.
 
 ## Follow one action
 
@@ -31,5 +32,6 @@ The same pattern is used for login and course changes: a button calls a function
 - `.map()` inside JSX turns a list into buttons or `<option>` elements. Each item needs a `key` so React can track it.
 - `&&` inside JSX displays an element only when its condition is true.
 - An `AbortController` cancels requests on logout so an old account's data cannot appear later.
+- `sessionStorage` keeps the token and profile for the current tab. Logout removes them.
 
 The admin user screen intentionally shows only the signed-in profile. The backend does not provide the admin user-management routes yet.

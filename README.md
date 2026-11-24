@@ -2,7 +2,7 @@
 
 New to the code? Start with the [beginner code guide](docs/beginner-code-guide.md).
 
-React/Vite frontend for the documented EduLearn API. It has an Admin course area, a Learner course area, memory-only login, and a clearly labelled Admin user-management limitation. The interface uses semantic HTML and minimal responsive CSS. The original brief is mapped in the [requirements checklist](docs/requirements-checklist.md). The user clarified the delivery deadline as **Saturday**; the original planning documents disagree.
+React/Vite frontend for the documented EduLearn API. It has Admin, Trainer, and Learner course areas, registration, login, a profile page, and a clearly labelled Admin user-management limitation. The interface uses semantic HTML and minimal responsive CSS. The original brief is mapped in the [requirements checklist](docs/requirements-checklist.md). The user clarified the delivery deadline as **Saturday**; the original planning documents disagree.
 
 ## Install and run
 
@@ -31,6 +31,7 @@ The [saved OpenAPI](docs/openapi.json) was compared with the embedded specificat
 | Method and path | Request | Response read | Purpose |
 | --- | --- | --- | --- |
 | `POST /api/auth/login` | `{ email, password }` | `token` | Login. A live response previously returned only a user ID inside `data.user`. |
+| `POST /api/auth/register` | `{ name, email, password }` | Success or server error | Create a learner account. |
 | `GET /api/profiles/me` | Bearer | `data.user` with role, name, email, account status | Server-certified identity and role. |
 | `GET /api/trainer/Courses` | Bearer | `data.courses[]` | Admin courses; documented capital `C`. |
 | `GET /api/courses` | No token | `data.courses[]` | Published catalogue. |
@@ -46,21 +47,22 @@ Success payloads have a `success` flag and a `data` object in the published exam
 ## Components and state
 
 ```text
-App: session, view, course results, selection, mutation result
-|-- LoginForm: controlled credentials -> onLogin
+App: session, URL view, course results, selection, mutation result
+|-- LoginForm / RegisterForm: controlled credentials and registration
 `-- AppShell: navigation -> onNavigate; logout -> onLogout
-    |-- ProtectedView -> AdminLayout
+    |-- ProfilePage and CourseModules
+    |-- ProtectedView -> AdminLayout (Admin or Trainer)
     |   |-- UserManagement -> UserBrowser, UserDetails, disabled UserForm draft
     |   `-- CourseSection -> CourseBrowser -> CourseDetails; CourseForm
     `-- ProtectedView -> LearnerLayout
         `-- CourseSection -> CourseBrowser -> CourseDetails
 ```
 
-The token and server profile live only in `App` state. A reload signs out. `App` owns lists and the selected course ID so a refresh can reconcile selection against fresh server data. Props carry data down; callbacks carry clicks back up. Form fields and local filters use `useState`; filtered arrays are calculated during rendering. Requests start only from form submissions and explicit clicks. Logout aborts pending requests and clears all private state. See [component and state flow](docs/component-state-flow.md) for a beginner-friendly walk-through.
+The token and server profile live in `App` state and in `sessionStorage`, so a refresh in the same browser tab keeps the session. Closing the tab or logging out clears it. `src/navigation.js` maps simple page names to URLs and browser Back/Forward navigation. `App` owns lists and the selected course ID so a refresh can reconcile selection against fresh server data. Props carry data down; callbacks carry clicks back up. Form fields and local filters use `useState`; filtered arrays are calculated during rendering. Requests start only from form submissions and explicit clicks. Logout aborts pending requests and clears all private state. See [component and state flow](docs/component-state-flow.md) for a beginner-friendly walk-through.
 
 ## Delivery status
 
-Implemented: controlled login, server profile role, Admin/Learner navigation, protected views, logout, Admin course list, published catalogue, own enrolments, filters, selection/details, create/edit draft course, publish/unpublish/archive with confirmation, loading/error/Retry, and simple responsive layout. Course field validation is provisional because the API publishes examples rather than formal writable-field schemas.
+Implemented: controlled registration and login, saved session, server profile role, Admin/Trainer/Learner navigation, profile page, URL navigation, protected views, logout, managed course list, published catalogue, own enrolments, search and filters, selection/details, create/edit draft course, publish/unpublish/archive with confirmation, loading/error/Retry, and simple responsive layout. The modules page is a placeholder, as in the comparison repository. Course field validation is provisional because the API publishes examples rather than formal writable-field schemas.
 
 The Admin Users page shows **only the signed-in profile**, not a directory. A controlled learner form draft is disabled. Live Swagger still lacks Admin user-list, create/edit, and status routes; [backend handover](docs/backend-handover.md) specifies what is needed. Successful authenticated flows, backend authorization, shared-data mutations, suspended-account behavior, and direct 403 evidence remain unverified without designated accounts and authorization. A passing build or mocked test does not prove them.
 
