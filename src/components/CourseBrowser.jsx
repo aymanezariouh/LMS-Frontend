@@ -24,6 +24,7 @@ function CourseBrowser(props) {
   const onArchive = props.onArchive
   const [category, setCategory] = useState('all')
   const [status, setStatus] = useState('all')
+  const [search, setSearch] = useState('')
 
   const categories = []
   const statuses = []
@@ -37,9 +38,12 @@ function CourseBrowser(props) {
     if (course.status && !statuses.includes(course.status)) statuses.push(course.status)
     if (course.listId === selectedId) selectedCourse = course
 
+    const searchableText = [course.title, course.description, course.category]
+      .filter(Boolean).join(' ').toLowerCase()
+    const matchesSearch = searchableText.includes(search.trim().toLowerCase())
     const matchesCategory = category === 'all' || course.category === category
     const matchesStatus = status === 'all' || course.status === status
-    if (matchesCategory && matchesStatus) {
+    if (matchesSearch && matchesCategory && matchesStatus) {
       filteredCourses.push(course)
       if (course.listId === selectedId) selectedIsVisible = true
     }
@@ -78,26 +82,31 @@ function CourseBrowser(props) {
   return (
     <>
       {courses.length > 0 && (
-        <p>
-          <label htmlFor="course-category">Category</label>{' '}
-          <select
-            id="course-category"
-            value={category}
-            onChange={changeCategory}
-          >
-            <option value="all">All categories</option>
-            {categoryOptions}
-          </select>{' '}
-          <label htmlFor="course-status">Status</label>{' '}
-          <select
-            id="course-status"
-            value={status}
-            onChange={changeStatus}
-          >
-            <option value="all">All statuses</option>
-            {statusOptions}
-          </select>
-        </p>
+        <>
+          <p><label htmlFor="course-search">Search courses</label>{' '}
+            <input id="course-search" type="search" value={search}
+              onChange={(event) => setSearch(event.target.value)} /></p>
+          <p>
+            <label htmlFor="course-category">Category</label>{' '}
+            <select
+              id="course-category"
+              value={category}
+              onChange={changeCategory}
+            >
+              <option value="all">All categories</option>
+              {categoryOptions}
+            </select>{' '}
+            <label htmlFor="course-status">Status</label>{' '}
+            <select
+              id="course-status"
+              value={status}
+              onChange={changeStatus}
+            >
+              <option value="all">All statuses</option>
+              {statusOptions}
+            </select>
+          </p>
+        </>
       )}
       {courses.length === 0 ? (
         <p role="status">No courses were returned.</p>
