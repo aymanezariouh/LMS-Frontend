@@ -1,7 +1,11 @@
+import axios from 'axios'
+
 let API_BASE_URL = import.meta.env.VITE_API_BASE_URL
 if (API_BASE_URL) {
   API_BASE_URL = API_BASE_URL.replace(/\/+$/, '')
 }
+
+const api = axios.create({ baseURL: API_BASE_URL })
 
 export function makeApiError(message, status) {
   const error = new Error(message)
@@ -24,28 +28,29 @@ export async function apiRequest(path, options = {}) {
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = 'Bearer ' + token
 
-  let requestBody
-  if (body !== undefined) requestBody = JSON.stringify(body)
   let response
   try {
-    response = await fetch(API_BASE_URL + path, {
+    response = await api.request({
+      url: path,
       method: method,
       headers: headers,
-      body: requestBody,
+      data: body,
       signal: signal,
+      responseType: 'text',
+      validateStatus: () => true,
     })
   } catch (error) {
     if (signal && signal.aborted) throw error
     throw makeApiError('Unable to reach the server. Check your connection and try again.', 0)
   }
 
-  const responseText = await response.text()
+  const responseText = response.data
   let data = null
   if (responseText) {
     try {
       data = JSON.parse(responseText)
     } catch {
-      if (response.ok) {
+      if (response.status >= 200 && response.status < 300) {
         throw makeApiError('The server returned invalid JSON.', response.status)
       }
     }
@@ -60,7 +65,7 @@ export async function apiRequest(path, options = {}) {
     throw makeApiError('Access denied.', 403)
   }
 
-  if (!response.ok || (data && data.success === false)) {
+  if (response.status < 200 || response.status >= 300 || (data && data.success === false)) {
     let message = 'Request failed. Please try again.'
     if (response.status === 401) message = 'Invalid email or password.'
     if (data && data.message) message = data.message

@@ -5,7 +5,7 @@ This app uses plain React components, state, functions, `if` statements, and loo
 1. `src/main.jsx` puts the app on the page inside React Router's `BrowserRouter`.
 2. `src/App.jsx` handles login, page routes, course data, and logout.
 3. `src/components/AppShell.jsx` uses `NavLink` for page navigation.
-4. `src/services/api.js` sends requests and turns server errors into readable messages.
+4. `src/services/api.js` uses Axios to send requests and turns server errors into readable messages.
 5. `src/components/AdminLayout.jsx` and `LearnerLayout.jsx` choose the content for each role.
 6. `src/components/CourseSection.jsx` manages the course form and list.
 7. `src/components/CourseBrowser.jsx` searches and filters the courses already loaded from the server.
