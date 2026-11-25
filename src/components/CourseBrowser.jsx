@@ -31,6 +31,7 @@ function CourseBrowser(props) {
   const filteredCourses = []
   let selectedCourse = null
   let selectedIsVisible = false
+  const searchTerm = search.trim().toLowerCase()
 
   // A plain loop collects filter choices, visible courses, and the selection.
   for (const course of courses) {
@@ -38,9 +39,10 @@ function CourseBrowser(props) {
     if (course.status && !statuses.includes(course.status)) statuses.push(course.status)
     if (course.listId === selectedId) selectedCourse = course
 
-    const searchableText = [course.title, course.description, course.category]
-      .filter(Boolean).join(' ').toLowerCase()
-    const matchesSearch = searchableText.includes(search.trim().toLowerCase())
+    let searchableText = course.title
+    if (course.description) searchableText += ' ' + course.description
+    if (course.category) searchableText += ' ' + course.category
+    const matchesSearch = searchableText.toLowerCase().includes(searchTerm)
     const matchesCategory = category === 'all' || course.category === category
     const matchesStatus = status === 'all' || course.status === status
     if (matchesSearch && matchesCategory && matchesStatus) {
@@ -50,7 +52,7 @@ function CourseBrowser(props) {
   }
   categories.sort()
   statuses.sort()
-  const selectionOutsideFilters = selectedCourse && !selectedIsVisible
+  const selectionOutsideFilters = selectedCourse !== null && !selectedIsVisible
 
   function changeCategory(event) { setCategory(event.target.value) }
   function changeStatus(event) { setStatus(event.target.value) }
@@ -77,6 +79,12 @@ function CourseBrowser(props) {
         {course.enrollmentStatus && ', enrollment: ' + course.enrollmentStatus}
       </li>,
     )
+  }
+  let courseList = <ul>{courseItems}</ul>
+  if (courses.length === 0) {
+    courseList = <p role="status">No courses were returned.</p>
+  } else if (filteredCourses.length === 0) {
+    courseList = <p role="status">No courses match these filters.</p>
   }
 
   return (
@@ -108,13 +116,7 @@ function CourseBrowser(props) {
           </p>
         </>
       )}
-      {courses.length === 0 ? (
-        <p role="status">No courses were returned.</p>
-      ) : filteredCourses.length === 0 ? (
-        <p role="status">No courses match these filters.</p>
-      ) : (
-        <ul>{courseItems}</ul>
-      )}
+      {courseList}
       {selectedCourse && (
         <>
           {selectionOutsideFilters && <p role="status">The selected course is outside the current filters.</p>}

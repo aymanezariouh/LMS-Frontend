@@ -53,6 +53,12 @@ function UserBrowser(props) {
       </li>,
     )
   }
+  let userList = <ul>{userItems}</ul>
+  if (users.length === 0) {
+    userList = <p role="status">{emptyMessage}</p>
+  } else if (filteredUsers.length === 0) {
+    userList = <p role="status">No accounts match these filters.</p>
+  }
 
   return (
     <section aria-labelledby="users-heading">
@@ -79,13 +85,7 @@ function UserBrowser(props) {
           </select>
         </p>
       )}
-      {users.length === 0 ? (
-        <p role="status">{emptyMessage}</p>
-      ) : filteredUsers.length === 0 ? (
-        <p role="status">No accounts match these filters.</p>
-      ) : (
-        <ul>{userItems}</ul>
-      )}
+      {userList}
     </section>
   )
 }

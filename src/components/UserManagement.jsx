@@ -13,8 +13,13 @@ function UserManagement(props) {
   const users = []
   let selectedUser = null
   if (profileId) {
-    const profile = Object.assign({}, currentUser)
-    profile.id = profileId
+    const profile = {
+      id: profileId,
+      name: currentUser.name,
+      email: currentUser.email,
+      role: currentUser.role,
+      accountStatus: currentUser.accountStatus,
+    }
     users.push(profile)
     if (selectedId === profileId) selectedUser = profile
   }
