@@ -104,29 +104,29 @@ function App() {
     navigate('/login', { replace: true })
   }
 
-  async function loadCourses(path, key, setResult, pagePath, needsToken, preferredId) {
+  async function loadCourses(settings) {
     if (!session || session.controller.signal.aborted) return false
     const signal = session.controller.signal
-    setResult({ status: 'loading', items: [], error: '' })
+    settings.setResult({ status: 'loading', items: [], error: '' })
     try {
       const options = { signal: signal }
-      if (needsToken) {
+      if (settings.needsToken) {
         options.token = session.token
         options.onUnauthorized = handleLogout
       }
-      const response = await apiRequest(path, options)
+      const response = await apiRequest(settings.path, options)
       if (signal.aborted) return false
-      const items = readCourses(response, key)
+      const items = readCourses(response, settings.responseKey)
       if (signal.aborted) return false
-      setResult({ status: 'success', items: items, error: '' })
+      settings.setResult({ status: 'success', items: items, error: '' })
       setSelection(function (previous) {
-        if (previous.path !== pagePath) return previous
-        const id = preferredId || previous.id
+        if (previous.path !== settings.pagePath) return previous
+        const id = settings.preferredId || previous.id
         if (!id) return previous
         for (const course of items) {
-          if (course.listId === id) return { path: pagePath, id: id, notice: '' }
+          if (course.listId === id) return { path: settings.pagePath, id: id, notice: '' }
         }
-        return { path: pagePath, id: null,
+        return { path: settings.pagePath, id: null,
           notice: 'The selected course is not in the refreshed list, so its selection was cleared.' }
       })
       return true
@@ -134,19 +134,37 @@ function App() {
       if (signal.aborted) return false
       let message = 'Unable to load courses. Please try again.'
       if (requestError && requestError.isApiError) message = requestError.message
-      setResult({ status: 'error', items: [], error: message })
+      settings.setResult({ status: 'error', items: [], error: message })
       return false
     }
   }
 
   function loadAdminCourses() {
-    return loadCourses('/trainer/Courses', 'courses', setAdminCourses, '/admin/courses', true)
+    return loadCourses({
+      path: '/trainer/Courses',
+      responseKey: 'courses',
+      setResult: setAdminCourses,
+      pagePath: '/admin/courses',
+      needsToken: true,
+    })
   }
   function loadCatalog() {
-    return loadCourses('/courses', 'courses', setCatalogCourses, '/courses', false)
+    return loadCourses({
+      path: '/courses',
+      responseKey: 'courses',
+      setResult: setCatalogCourses,
+      pagePath: '/courses',
+      needsToken: false,
+    })
   }
   function loadMyCourses() {
-    return loadCourses('/enrollments/me', 'enrollments', setMyCourses, '/enrollments/my', true)
+    return loadCourses({
+      path: '/enrollments/me',
+      responseKey: 'enrollments',
+      setResult: setMyCourses,
+      pagePath: '/enrollments/my',
+      needsToken: true,
+    })
   }
 
   async function mutateCourse(action, courseId, body) {
@@ -183,9 +201,14 @@ function App() {
         preferredId = response.data.course._id || response.data.course.id
         if (typeof preferredId !== 'string') preferredId = null
       }
-      const refreshed = await loadCourses(
-        '/trainer/Courses', 'courses', setAdminCourses, '/admin/courses', true, preferredId,
-      )
+      const refreshed = await loadCourses({
+        path: '/trainer/Courses',
+        responseKey: 'courses',
+        setResult: setAdminCourses,
+        pagePath: '/admin/courses',
+        needsToken: true,
+        preferredId: preferredId,
+      })
       if (signal.aborted) return false
       if (!refreshed) {
         setCourseMutation({ status: 'error',
