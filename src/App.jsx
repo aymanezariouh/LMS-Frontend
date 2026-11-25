@@ -20,8 +20,9 @@ function homePath(role) {
 function readSavedSession() {
   try {
     const saved = JSON.parse(sessionStorage.getItem('lms-session'))
-    if (!saved || typeof saved.token !== 'string' || !saved.token ||
-        !saved.user || typeof saved.user.role !== 'string') return null
+    if (!saved) return null
+    if (typeof saved.token !== 'string' || !saved.token) return null
+    if (!saved.user || typeof saved.user.role !== 'string') return null
     return { token: saved.token, user: saved.user, controller: new AbortController() }
   } catch {
     sessionStorage.removeItem('lms-session')
@@ -38,11 +39,15 @@ function emptyMutation() {
 }
 
 function readCourses(response, key) {
-  if (!response || !response.data || !Array.isArray(response.data[key])) {
+  if (!response || !response.data) {
+    throw makeApiError('The server response is missing ' + key + '.', 0)
+  }
+  const records = response.data[key]
+  if (!Array.isArray(records)) {
     throw makeApiError('The server response is missing ' + key + '.', 0)
   }
   const items = []
-  for (const record of response.data[key]) {
+  for (const record of records) {
     let course = record
     if (key === 'enrollments') {
       course = null
@@ -57,6 +62,7 @@ function readCourses(response, key) {
     if (typeof id !== 'string' || !id || typeof course.title !== 'string') {
       throw makeApiError('The server returned an invalid ' + recordName + '.', 0)
     }
+    // Copy the API course before adding the ID used by the list buttons.
     const item = Object.assign({}, course)
     item.listId = id
     if (key === 'enrollments') {

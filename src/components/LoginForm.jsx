@@ -22,8 +22,7 @@ function LoginForm(props) {
       }
       const profile = await apiRequest('/profiles/me', { token: login.token })
       const user = profile && profile.data && profile.data.user
-      if (!user || typeof user !== 'object' || Array.isArray(user) ||
-          typeof user.role !== 'string' || !user.role.trim()) {
+      if (!user || typeof user.role !== 'string' || !user.role.trim()) {
         throw makeApiError('The profile response is missing a user role.', 0)
       }
       if (typeof user.accountStatus === 'string' &&
