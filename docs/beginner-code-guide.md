@@ -2,9 +2,9 @@
 
 This app uses plain React components, state, functions, `if` statements, and loops. Start with these files in order:
 
-1. `src/main.jsx` puts the app on the page.
-2. `src/App.jsx` handles login, the current page, course data, and logout.
-3. `src/navigation.js` maps each page name to a browser URL.
+1. `src/main.jsx` puts the app on the page inside React Router's `BrowserRouter`.
+2. `src/App.jsx` handles login, page routes, course data, and logout.
+3. `src/components/AppShell.jsx` uses `NavLink` for page navigation.
 4. `src/services/api.js` sends requests and turns server errors into readable messages.
 5. `src/components/AdminLayout.jsx` and `LearnerLayout.jsx` choose the content for each role.
 6. `src/components/CourseSection.jsx` manages the course form and list.
@@ -33,5 +33,6 @@ The same pattern is used for login and course changes: a button calls a function
 - `&&` inside JSX displays an element only when its condition is true.
 - An `AbortController` cancels requests on logout so an old account's data cannot appear later.
 - `sessionStorage` keeps the token and profile for the current tab. Logout removes them.
+- React Router's `Route` chooses a page from the URL. `NavLink` changes pages when clicked.
 
 The admin user screen intentionally shows only the signed-in profile. The backend does not provide the admin user-management routes yet.

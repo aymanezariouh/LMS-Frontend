@@ -1,8 +1,8 @@
+import { NavLink } from 'react-router'
+
 function AppShell(props) {
   const user = props.user
   const navigation = props.navigation
-  const currentView = props.currentView
-  const onNavigate = props.onNavigate
   const onLogout = props.onLogout
   const children = props.children
   let displayName = 'user'
@@ -12,16 +12,13 @@ function AppShell(props) {
     displayName = user.email
   }
 
-  function navigate(event) { onNavigate(event.currentTarget.value) }
-
   const navigationButtons = []
   for (let index = 0; index < navigation.length; index += 1) {
     const item = navigation[index]
-    let currentPage
-    if (currentView === item.id) currentPage = 'page'
     navigationButtons.push(
-      <button key={item.id} type="button" value={item.id} autoFocus={index === 0}
-        aria-current={currentPage} onClick={navigate}>{item.label}</button>,
+      <NavLink key={item.path} to={item.path} autoFocus={index === 0}>
+        {item.label}
+      </NavLink>,
     )
   }
 

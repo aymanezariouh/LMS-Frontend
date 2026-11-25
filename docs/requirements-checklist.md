@@ -2,6 +2,8 @@
 
 This is the original 2026-11-17 review. On 2026-11-24, the frontend also gained registration, profile and modules pages, URL navigation, a saved session in `sessionStorage`, Trainer course access, and course search. The original memory-only session rows below describe the earlier version. The current behavior is described in the [README](../README.md).
 
+On 2026-11-25, the custom URL handling was replaced with React Router. The course create and edit forms remain within the Courses page.
+
 Compared with the seven-page `brief.pdf`, `SETUP-GUIDE.md`, `JIRA-BACKLOG.md`, and `BACKEND-CONTRACT.md` in the external planning folder on 2026-11-17. The live Swagger text and [saved OpenAPI](openapi.json) are semantically identical. The owner clarified the deadline as **Saturday**; the brief says Friday 17:00, and no Saturday hour was supplied. “Implemented” means present in code, not proven against the shared API. Mocked tests and browser checks are named explicitly below; neither proves a live authenticated flow.
 
 | Brief requirement | Implementation location | Status | Actually tested? | Next action |

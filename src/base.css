@@ -39,6 +39,18 @@ nav {
   margin-block: 1rem;
 }
 
+nav a {
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  color: inherit;
+  padding: 0.25rem 0.5rem;
+  text-decoration: none;
+}
+
+nav a[aria-current='page'] {
+  font-weight: bold;
+}
+
 button,
 input,
 select,
@@ -76,8 +88,9 @@ textarea {
     width: 100%;
   }
 
-  nav button {
+  nav a {
     flex: 1 1 10rem;
+    text-align: center;
   }
 
   ul {

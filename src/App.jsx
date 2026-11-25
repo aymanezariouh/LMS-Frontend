@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import AppShell from './components/AppShell.jsx'
 import AdminLayout from './components/AdminLayout.jsx'
 import LearnerLayout from './components/LearnerLayout.jsx'
@@ -8,12 +9,11 @@ import ProfilePage from './components/ProfilePage.jsx'
 import RegisterForm from './components/RegisterForm.jsx'
 import ProtectedView from './components/ProtectedView.jsx'
 import { makeApiError, apiRequest } from './services/api.js'
-import { pathForView, viewFromPath } from './navigation.js'
 
-function defaultView(role) {
-  if (role === 'admin' || role === 'trainer') return 'courses'
-  if (role === 'learner') return 'my-courses'
-  return 'profile'
+function homePath(role) {
+  if (role === 'admin' || role === 'trainer') return '/admin/courses'
+  if (role === 'learner') return '/enrollments/my'
+  return '/unsupported'
 }
 
 function readSavedSession() {
@@ -136,47 +136,14 @@ function LoginForm(props) {
 }
 
 function App() {
+  const navigate = useNavigate()
+  const location = useLocation()
   const [session, setSession] = useState(readSavedSession)
-  const [currentView, setCurrentView] = useState(() => {
-    const view = viewFromPath(window.location.pathname)
-    if (!session && view !== 'register') return 'login'
-    if (session && (view === 'login' || view === 'register')) {
-      return defaultView(session.user.role.trim().toLowerCase())
-    }
-    return view
-  })
   const [adminCourses, setAdminCourses] = useState(emptyResult)
   const [catalogCourses, setCatalogCourses] = useState(emptyResult)
   const [myCourses, setMyCourses] = useState(emptyResult)
   const [courseMutation, setCourseMutation] = useState(emptyMutation)
-  const [selection, setSelection] = useState({ view: 'login', id: null, notice: '' })
-
-  useEffect(() => {
-    const path = pathForView(currentView)
-    if (window.location.pathname !== path) window.history.replaceState({}, '', path)
-  }, [currentView])
-
-  useEffect(() => {
-    function handleBackOrForward() {
-      let view = viewFromPath(window.location.pathname)
-      if (session && (view === 'login' || view === 'register')) {
-        view = defaultView(session.user.role.trim().toLowerCase())
-      }
-      if (!session && view !== 'register') view = 'login'
-      setCurrentView(view)
-      setSelection({ view, id: null, notice: '' })
-    }
-    window.addEventListener('popstate', handleBackOrForward)
-    return () => window.removeEventListener('popstate', handleBackOrForward)
-  }, [session])
-
-  function changeView(view, replace = false) {
-    const path = pathForView(view)
-    if (replace) window.history.replaceState({}, '', path)
-    else window.history.pushState({}, '', path)
-    setCurrentView(view)
-    setSelection({ view, id: null, notice: '' })
-  }
+  const [selection, setSelection] = useState({ path: '', id: null, notice: '' })
 
   function resetCourseState() {
     setAdminCourses(emptyResult())
@@ -191,7 +158,8 @@ function App() {
     sessionStorage.setItem('lms-session', JSON.stringify({ token: nextSession.token, user: nextSession.user }))
     setSession(nextSession)
     resetCourseState()
-    changeView(defaultView(role), true)
+    setSelection({ path: '', id: null, notice: '' })
+    navigate(homePath(role), { replace: true })
   }
 
   function handleLogout() {
@@ -199,15 +167,11 @@ function App() {
     sessionStorage.removeItem('lms-session')
     setSession(null)
     resetCourseState()
-    changeView('login', true)
+    setSelection({ path: '', id: null, notice: '' })
+    navigate('/login', { replace: true })
   }
 
-  function handleNavigate(view) {
-    if (view === currentView) return
-    changeView(view)
-  }
-
-  async function loadCourses(path, key, setResult, view, needsToken, preferredId) {
+  async function loadCourses(path, key, setResult, pagePath, needsToken, preferredId) {
     if (!session || session.controller.signal.aborted) return false
     const signal = session.controller.signal
     setResult({ status: 'loading', items: [], error: '' })
@@ -223,13 +187,13 @@ function App() {
       if (signal.aborted) return false
       setResult({ status: 'success', items: items, error: '' })
       setSelection(function (previous) {
-        if (previous.view !== view) return previous
+        if (previous.path !== pagePath) return previous
         const id = preferredId || previous.id
         if (!id) return previous
         for (const course of items) {
-          if (course.listId === id) return { view: view, id: id, notice: '' }
+          if (course.listId === id) return { path: pagePath, id: id, notice: '' }
         }
-        return { view: view, id: null,
+        return { path: pagePath, id: null,
           notice: 'The selected course is not in the refreshed list, so its selection was cleared.' }
       })
       return true
@@ -243,13 +207,13 @@ function App() {
   }
 
   function loadAdminCourses() {
-    return loadCourses('/trainer/Courses', 'courses', setAdminCourses, 'courses', true)
+    return loadCourses('/trainer/Courses', 'courses', setAdminCourses, '/admin/courses', true)
   }
   function loadCatalog() {
-    return loadCourses('/courses', 'courses', setCatalogCourses, 'catalog', false)
+    return loadCourses('/courses', 'courses', setCatalogCourses, '/courses', false)
   }
   function loadMyCourses() {
-    return loadCourses('/enrollments/me', 'enrollments', setMyCourses, 'my-courses', true)
+    return loadCourses('/enrollments/me', 'enrollments', setMyCourses, '/enrollments/my', true)
   }
 
   async function mutateCourse(action, courseId, body) {
@@ -287,7 +251,7 @@ function App() {
         if (typeof preferredId !== 'string') preferredId = null
       }
       const refreshed = await loadCourses(
-        '/trainer/Courses', 'courses', setAdminCourses, 'courses', true, preferredId,
+        '/trainer/Courses', 'courses', setAdminCourses, '/admin/courses', true, preferredId,
       )
       if (signal.aborted) return false
       if (!refreshed) {
@@ -297,8 +261,8 @@ function App() {
       }
       if (action === 'create' && !preferredId) {
         setSelection(function (previous) {
-          if (previous.view !== 'courses') return previous
-          return { view: 'courses', id: null,
+          if (previous.path !== '/admin/courses') return previous
+          return { path: '/admin/courses', id: null,
             notice: 'The server did not return a course ID. Select the new course from the refreshed list.' }
         })
       }
@@ -315,86 +279,90 @@ function App() {
     }
   }
 
-  function selectAdminCourse(id) { setSelection({ view: 'courses', id: id, notice: '' }) }
-  function selectLearnerCourse(id) { setSelection({ view: currentView, id: id, notice: '' }) }
+  function selectAdminCourse(id) { setSelection({ path: '/admin/courses', id: id, notice: '' }) }
+  function selectLearnerCourse(id) { setSelection({ path: location.pathname, id: id, notice: '' }) }
   function resetMutation() { setCourseMutation(emptyMutation()) }
 
-  if (!session) {
-    return <main><h1>EduLearn LMS</h1>
-      {currentView === 'register'
-        ? <RegisterForm onLoginLink={() => handleNavigate('login')} />
-        : <LoginForm onLogin={handleLogin} onRegister={() => handleNavigate('register')} />}
-    </main>
-  }
-
-  const role = session.user.role.trim().toLowerCase()
+  const role = session ? session.user.role.trim().toLowerCase() : ''
   let selectedId = null
   let selectionNotice = ''
-  if (selection.view === currentView) {
+  if (selection.path === location.pathname) {
     selectedId = selection.id
     selectionNotice = selection.notice
   }
 
   let navigation = []
-  let page
   if (role === 'admin' || role === 'trainer') {
-    navigation = [{ id: 'courses', label: 'Courses' }]
-    if (role === 'admin') navigation.unshift({ id: 'users', label: 'Users' })
-    navigation.push({ id: 'catalog', label: 'Published courses' })
-    navigation.push({ id: 'modules', label: 'Modules' })
-    navigation.push({ id: 'profile', label: 'Profile' })
+    navigation = [{ path: '/admin/courses', label: 'Courses' }]
+    if (role === 'admin') navigation.unshift({ path: '/admin/users', label: 'Users' })
+    navigation.push({ path: '/courses', label: 'Published courses' })
+    navigation.push({ path: '/courses/modules', label: 'Modules' })
+    navigation.push({ path: '/profile', label: 'Profile' })
   } else if (role === 'learner') {
-    navigation = [{ id: 'my-courses', label: 'My courses' },
-      { id: 'catalog', label: 'Published courses' },
-      { id: 'modules', label: 'Modules' }, { id: 'profile', label: 'Profile' }]
-  }
-
-  if (currentView === 'profile') {
-    page = <ProfilePage user={session.user} />
-  } else if (currentView === 'modules') {
-    page = <CourseModules />
-  } else if (currentView === 'catalog') {
-    page = <CourseSection headingId="published-courses-heading"
-      title="Published courses" description="Published courses loaded from the backend."
-      result={catalogCourses} selectedId={selectedId} selectionNotice={selectionNotice}
-      onSelect={selectLearnerCourse} onLoad={loadCatalog} />
-  } else if (role === 'admin' || role === 'trainer') {
-    page = (
-      <ProtectedView session={session} allowedRoles={['admin', 'trainer']}>
-        <AdminLayout currentView={currentView} currentUser={session.user}
-          role={role}
-          courseResult={adminCourses} selectedId={selectedId} selectionNotice={selectionNotice}
-          onSelectCourse={selectAdminCourse} onLoadCourses={loadAdminCourses}
-          mutationResult={courseMutation} onMutateCourse={mutateCourse}
-          onResetMutation={resetMutation} />
-      </ProtectedView>
-    )
-  } else if (role === 'learner') {
-    page = (
-      <ProtectedView session={session} allowedRoles={['learner']}>
-        <LearnerLayout user={session.user} currentView={currentView}
-          catalogResult={catalogCourses} enrollmentResult={myCourses}
-          selectedId={selectedId} selectionNotice={selectionNotice}
-          onSelectCourse={selectLearnerCourse} onLoadCatalog={loadCatalog}
-          onLoadEnrollments={loadMyCourses} />
-      </ProtectedView>
-    )
-  } else {
-    page = <section aria-labelledby="unsupported-role-heading">
-      <h2 id="unsupported-role-heading">Unsupported role</h2>
-      <p>Your account role does not have a view in this frontend yet. Contact an administrator.</p>
-    </section>
-  }
-
-  if (navigation.length > 0 && !navigation.some((item) => item.id === currentView)) {
-    page = <p role="alert">Access denied.</p>
+    navigation = [{ path: '/enrollments/my', label: 'My courses' },
+      { path: '/courses', label: 'Published courses' },
+      { path: '/courses/modules', label: 'Modules' },
+      { path: '/profile', label: 'Profile' }]
   }
 
   return (
-    <AppShell user={session.user} navigation={navigation} currentView={currentView}
-      onNavigate={handleNavigate} onLogout={handleLogout}>
-      {page}
-    </AppShell>
+    <Routes>
+      <Route path="/" element={<Navigate to={session ? homePath(role) : '/login'} replace />} />
+      <Route path="/login" element={session
+        ? <Navigate to={homePath(role)} replace />
+        : <main><h1>EduLearn LMS</h1>
+            <LoginForm onLogin={handleLogin} onRegister={() => navigate('/register')} />
+          </main>} />
+      <Route path="/register" element={session
+        ? <Navigate to={homePath(role)} replace />
+        : <main><h1>EduLearn LMS</h1>
+            <RegisterForm onLoginLink={() => navigate('/login')} />
+          </main>} />
+
+      <Route element={session
+        ? <AppShell user={session.user} navigation={navigation} onLogout={handleLogout}>
+            <Outlet />
+          </AppShell>
+        : <Navigate to="/login" replace />}>
+        <Route path="/profile" element={<ProfilePage user={session?.user} />} />
+        <Route path="/courses/modules" element={<CourseModules />} />
+        <Route path="/courses" element={
+          <CourseSection headingId="published-courses-heading"
+            title="Published courses" description="Published courses loaded from the backend."
+            result={catalogCourses} selectedId={selectedId} selectionNotice={selectionNotice}
+            onSelect={selectLearnerCourse} onLoad={loadCatalog} />
+        } />
+        <Route path="/admin/users" element={
+          <ProtectedView session={session} allowedRoles={['admin']}>
+            <AdminLayout currentView="users" currentUser={session?.user} role={role} />
+          </ProtectedView>
+        } />
+        <Route path="/admin/courses" element={
+          <ProtectedView session={session} allowedRoles={['admin', 'trainer']}>
+            <AdminLayout currentView="courses" currentUser={session?.user} role={role}
+              courseResult={adminCourses} selectedId={selectedId} selectionNotice={selectionNotice}
+              onSelectCourse={selectAdminCourse} onLoadCourses={loadAdminCourses}
+              mutationResult={courseMutation} onMutateCourse={mutateCourse}
+              onResetMutation={resetMutation} />
+          </ProtectedView>
+        } />
+        <Route path="/enrollments/my" element={
+          <ProtectedView session={session} allowedRoles={['learner']}>
+            <LearnerLayout user={session?.user} currentView="my-courses"
+              enrollmentResult={myCourses} selectedId={selectedId}
+              selectionNotice={selectionNotice} onSelectCourse={selectLearnerCourse}
+              onLoadEnrollments={loadMyCourses} />
+          </ProtectedView>
+        } />
+        <Route path="/unsupported" element={
+          <section aria-labelledby="unsupported-role-heading">
+            <h2 id="unsupported-role-heading">Unsupported role</h2>
+            <p>Your account role does not have a view in this frontend yet. Contact an administrator.</p>
+          </section>
+        } />
+      </Route>
+      <Route path="*" element={<Navigate to={session ? homePath(role) : '/login'} replace />} />
+    </Routes>
   )
 }
 

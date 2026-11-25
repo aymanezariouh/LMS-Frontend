@@ -47,7 +47,7 @@ Success payloads have a `success` flag and a `data` object in the published exam
 ## Components and state
 
 ```text
-App: session, URL view, course results, selection, mutation result
+App: session, React Router routes, course results, selection, mutation result
 |-- LoginForm / RegisterForm: controlled credentials and registration
 `-- AppShell: navigation -> onNavigate; logout -> onLogout
     |-- ProfilePage and CourseModules
@@ -58,11 +58,11 @@ App: session, URL view, course results, selection, mutation result
         `-- CourseSection -> CourseBrowser -> CourseDetails
 ```
 
-The token and server profile live in `App` state and in `sessionStorage`, so a refresh in the same browser tab keeps the session. Closing the tab or logging out clears it. `src/navigation.js` maps simple page names to URLs and browser Back/Forward navigation. `App` owns lists and the selected course ID so a refresh can reconcile selection against fresh server data. Props carry data down; callbacks carry clicks back up. Form fields and local filters use `useState`; filtered arrays are calculated during rendering. Requests start only from form submissions and explicit clicks. Logout aborts pending requests and clears all private state. See [component and state flow](docs/component-state-flow.md) for a beginner-friendly walk-through.
+The token and server profile live in `App` state and in `sessionStorage`, so a refresh in the same browser tab keeps the session. Closing the tab or logging out clears it. `BrowserRouter` in `src/main.jsx` and `Routes` in `src/App.jsx` match URLs to pages; the navigation uses `NavLink`. Course create and edit forms still open within the Courses page. `App` owns lists and the selected course ID so a refresh can reconcile selection against fresh server data. Props carry data down; callbacks carry clicks back up. Form fields and local filters use `useState`; filtered arrays are calculated during rendering. Requests start only from form submissions and explicit clicks. Logout aborts pending requests and clears all private state. See [component and state flow](docs/component-state-flow.md) for a beginner-friendly walk-through.
 
 ## Delivery status
 
-Implemented: controlled registration and login, saved session, server profile role, Admin/Trainer/Learner navigation, profile page, URL navigation, protected views, logout, managed course list, published catalogue, own enrolments, search and filters, selection/details, create/edit draft course, publish/unpublish/archive with confirmation, loading/error/Retry, and simple responsive layout. The modules page is a placeholder, as in the comparison repository. Course field validation is provisional because the API publishes examples rather than formal writable-field schemas.
+Implemented: controlled registration and login, saved session, server profile role, Admin/Trainer/Learner navigation, profile page, React Router navigation, protected views, logout, managed course list, published catalogue, own enrolments, search and filters, selection/details, create/edit draft course, publish/unpublish/archive with confirmation, loading/error/Retry, and simple responsive layout. The modules page is a placeholder, as in the comparison repository. Course field validation is provisional because the API publishes examples rather than formal writable-field schemas.
 
 The Admin Users page shows **only the signed-in profile**, not a directory. A controlled learner form draft is disabled. Live Swagger still lacks Admin user-list, create/edit, and status routes; [backend handover](docs/backend-handover.md) specifies what is needed. Successful authenticated flows, backend authorization, shared-data mutations, suspended-account behavior, and direct 403 evidence remain unverified without designated accounts and authorization. A passing build or mocked test does not prove them.
 
