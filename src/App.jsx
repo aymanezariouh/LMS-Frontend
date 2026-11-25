@@ -238,26 +238,40 @@ function App() {
       { path: '/profile', label: 'Profile' }]
   }
 
+  const currentUser = session ? session.user : null
+  const startPath = session ? homePath(role) : '/login'
+
+  let loginPage = (
+    <main>
+      <h1>EduLearn LMS</h1>
+      <LoginForm onLogin={handleLogin} onRegister={() => navigate('/register')} />
+    </main>
+  )
+  let registerPage = (
+    <main>
+      <h1>EduLearn LMS</h1>
+      <RegisterForm onLoginLink={() => navigate('/login')} />
+    </main>
+  )
+  let privateLayout = <Navigate to="/login" replace />
+  if (session) {
+    loginPage = <Navigate to={startPath} replace />
+    registerPage = <Navigate to={startPath} replace />
+    privateLayout = (
+      <AppShell user={currentUser} navigation={navigation} onLogout={handleLogout}>
+        <Outlet />
+      </AppShell>
+    )
+  }
+
   return (
     <Routes>
-      <Route path="/" element={<Navigate to={session ? homePath(role) : '/login'} replace />} />
-      <Route path="/login" element={session
-        ? <Navigate to={homePath(role)} replace />
-        : <main><h1>EduLearn LMS</h1>
-            <LoginForm onLogin={handleLogin} onRegister={() => navigate('/register')} />
-          </main>} />
-      <Route path="/register" element={session
-        ? <Navigate to={homePath(role)} replace />
-        : <main><h1>EduLearn LMS</h1>
-            <RegisterForm onLoginLink={() => navigate('/login')} />
-          </main>} />
+      <Route path="/" element={<Navigate to={startPath} replace />} />
+      <Route path="/login" element={loginPage} />
+      <Route path="/register" element={registerPage} />
 
-      <Route element={session
-        ? <AppShell user={session.user} navigation={navigation} onLogout={handleLogout}>
-            <Outlet />
-          </AppShell>
-        : <Navigate to="/login" replace />}>
-        <Route path="/profile" element={<ProfilePage user={session?.user} />} />
+      <Route element={privateLayout}>
+        <Route path="/profile" element={<ProfilePage user={currentUser} />} />
         <Route path="/courses/modules" element={<CourseModules />} />
         <Route path="/courses" element={
           <CourseSection headingId="published-courses-heading"
@@ -267,12 +281,12 @@ function App() {
         } />
         <Route path="/admin/users" element={
           <ProtectedView session={session} allowedRoles={['admin']}>
-            <AdminLayout currentView="users" currentUser={session?.user} role={role} />
+            <AdminLayout currentView="users" currentUser={currentUser} role={role} />
           </ProtectedView>
         } />
         <Route path="/admin/courses" element={
           <ProtectedView session={session} allowedRoles={['admin', 'trainer']}>
-            <AdminLayout currentView="courses" currentUser={session?.user} role={role}
+            <AdminLayout currentView="courses" currentUser={currentUser} role={role}
               courseResult={adminCourses} selectedId={selectedId} selectionNotice={selectionNotice}
               onSelectCourse={selectAdminCourse} onLoadCourses={loadAdminCourses}
               mutationResult={courseMutation} onMutateCourse={mutateCourse}
@@ -281,7 +295,7 @@ function App() {
         } />
         <Route path="/enrollments/my" element={
           <ProtectedView session={session} allowedRoles={['learner']}>
-            <LearnerLayout user={session?.user} currentView="my-courses"
+            <LearnerLayout user={currentUser} currentView="my-courses"
               enrollmentResult={myCourses} selectedId={selectedId}
               selectionNotice={selectionNotice} onSelectCourse={selectLearnerCourse}
               onLoadEnrollments={loadMyCourses} />
@@ -294,7 +308,7 @@ function App() {
           </section>
         } />
       </Route>
-      <Route path="*" element={<Navigate to={session ? homePath(role) : '/login'} replace />} />
+      <Route path="*" element={<Navigate to={startPath} replace />} />
     </Routes>
   )
 }
