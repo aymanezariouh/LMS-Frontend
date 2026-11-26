@@ -10,6 +10,7 @@ This app uses plain React components, state, functions, `if` statements, and loo
 6. `src/components/AdminLayout.jsx` and `LearnerLayout.jsx` choose the content for each role.
 7. `src/components/CourseSection.jsx` manages the course form and list.
 8. `src/components/CourseBrowser.jsx` searches and filters the courses already loaded from the server.
+9. `src/components/PublicCoursesPage.jsx` loads the catalogue when anyone opens `/courses`.
 
 ## Follow one action
 
@@ -37,5 +38,6 @@ The same pattern is used for login and course changes: a button calls a function
 - React Router's `Route` chooses a page from the URL. `NavLink` changes pages when clicked.
 - `Navigate` redirects to another route. `Outlet` shows the matching child route inside `AppShell`.
 - `ProtectedView` checks the user's role before showing a page.
+- `useEffect` runs the public catalogue request when its page opens. Guests can browse it without a token.
 
 The admin user screen intentionally shows only the signed-in profile. The backend does not provide the admin user-management routes yet.

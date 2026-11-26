@@ -12,7 +12,7 @@ Run on the local Vite HTTP URL using designated disposable accounts. Keep DevToo
 | Admin course load: open Courses and Load courses. | Real Admin list including returned draft/archived courses and trainer field. | Mocked Admin browser list loaded; no authenticated backend response. | Blocked |
 | Course filters: change category/status while watching Network. | List changes locally without request; details of excluded selection remain visible. | Mocked category-filter test passed without another request; no live account check. | Blocked |
 | Course selection/refresh: select course then Refresh. | Same ID selected, details updated; missing ID clears with explanation. | Mocked publish refresh preserved selection; no live refresh. | Blocked |
-| Published catalogue: Learner opens Published courses and Load. | Published courses only, or empty message. | No live Learner session. | Blocked |
+| Published catalogue: Guest opens `/courses` directly; Learner opens Published courses. | Courses load automatically without a token, or show an empty/error state with Retry. | Mocked guest load, Retry, and signed-in navigation passed on 2026-11-26; no live backend check. | Not run |
 | Own enrolments: Learner opens My courses and Load. | Only own enrolments; no other Learner ID input. | No live Learner session. | Blocked |
 | Empty enrolments: use designated Learner with none. | Clear empty message and Refresh. | No designated empty Learner. | Blocked |
 | Create draft: fill form and submit with authorized disposable data. | One POST, server-confirmed draft appears after refresh. | No remote mutation attempted. | Blocked |
