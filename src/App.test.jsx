@@ -266,4 +266,14 @@ describe('LMS session and courses with isolated responses', () => {
     expect(screen.getByRole('alert').textContent).toBe('Access denied.')
     expect(screen.queryByRole('button', { name: 'Create course draft' })).toBeNull()
   })
+
+  it('keeps the modules placeholder for learners only', () => {
+    sessionStorage.setItem('lms-session', JSON.stringify({
+      token: 'placeholder-token', user: user('admin'),
+    }))
+    window.history.replaceState({}, '', '/courses/modules')
+    renderApp()
+    expect(screen.getByRole('alert').textContent).toBe('Access denied.')
+    expect(screen.queryByRole('link', { name: 'Modules' })).toBeNull()
+  })
 })

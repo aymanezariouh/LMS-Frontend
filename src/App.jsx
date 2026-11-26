@@ -212,7 +212,6 @@ function App() {
     navigation = [{ path: '/admin/courses', label: 'Courses' }]
     if (role === 'admin') navigation.unshift({ path: '/admin/users', label: 'Users' })
     navigation.push({ path: '/courses', label: 'Published courses' })
-    navigation.push({ path: '/courses/modules', label: 'Modules' })
     navigation.push({ path: '/profile', label: 'Profile' })
   } else if (role === 'learner') {
     navigation = [{ path: '/enrollments/my', label: 'My courses' },
@@ -274,7 +273,11 @@ function App() {
 
       <Route element={privateLayout}>
         <Route path="/profile" element={<ProfilePage user={currentUser} />} />
-        <Route path="/courses/modules" element={<CourseModules />} />
+        <Route path="/courses/modules" element={
+          <ProtectedView session={session} allowedRoles={['learner']}>
+            <CourseModules />
+          </ProtectedView>
+        } />
         <Route path="/admin/users" element={
           <ProtectedView session={session} allowedRoles={['admin']}>
             <AdminLayout currentView="users" currentUser={currentUser} role={role} />
