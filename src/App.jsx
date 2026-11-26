@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import AppShell from './components/AppShell.jsx'
 import AdminLayout from './components/AdminLayout.jsx'
 import LearnerLayout from './components/LearnerLayout.jsx'
-import CourseSection from './components/CourseSection.jsx'
 import CourseModules from './components/CourseModules.jsx'
+import PublicCoursesPage from './components/PublicCoursesPage.jsx'
 import ProfilePage from './components/ProfilePage.jsx'
 import LoginForm from './components/LoginForm.jsx'
 import RegisterForm from './components/RegisterForm.jsx'
@@ -44,14 +44,12 @@ function App() {
   const location = useLocation()
   const [session, setSession] = useState(readSavedSession)
   const [adminCourses, setAdminCourses] = useState(emptyResult)
-  const [catalogCourses, setCatalogCourses] = useState(emptyResult)
   const [myCourses, setMyCourses] = useState(emptyResult)
   const [courseMutation, setCourseMutation] = useState(emptyMutation)
   const [selection, setSelection] = useState({ path: '', id: null, notice: '' })
 
   function resetCourseState() {
     setAdminCourses(emptyResult())
-    setCatalogCourses(emptyResult())
     setMyCourses(emptyResult())
     setCourseMutation(emptyMutation())
   }
@@ -117,15 +115,6 @@ function App() {
       setResult: setAdminCourses,
       pagePath: '/admin/courses',
       needsToken: true,
-    })
-  }
-  function loadCatalog() {
-    return loadCourses({
-      path: '/courses',
-      responseKey: 'courses',
-      setResult: setCatalogCourses,
-      pagePath: '/courses',
-      needsToken: false,
     })
   }
   function loadMyCourses() {
@@ -239,12 +228,25 @@ function App() {
     <main>
       <h1>EduLearn LMS</h1>
       <LoginForm onLogin={handleLogin} onRegister={() => navigate('/register')} />
+      <p><Link to="/courses">Browse courses</Link></p>
     </main>
   )
   let registerPage = (
     <main>
       <h1>EduLearn LMS</h1>
       <RegisterForm onLoginLink={() => navigate('/login')} />
+      <p><Link to="/courses">Browse courses</Link></p>
+    </main>
+  )
+  const publicCourses = <PublicCoursesPage />
+  let coursesPage = (
+    <main>
+      <h1>EduLearn LMS</h1>
+      <nav aria-label="Main navigation">
+        <Link to="/login">Log in</Link>{' '}
+        <Link to="/register">Create account</Link>
+      </nav>
+      {publicCourses}
     </main>
   )
   let privateLayout = <Navigate to="/login" replace />
@@ -256,6 +258,11 @@ function App() {
         <Outlet />
       </AppShell>
     )
+    coursesPage = (
+      <AppShell user={currentUser} navigation={navigation} onLogout={handleLogout}>
+        {publicCourses}
+      </AppShell>
+    )
   }
 
   return (
@@ -263,16 +270,11 @@ function App() {
       <Route path="/" element={<Navigate to={startPath} replace />} />
       <Route path="/login" element={loginPage} />
       <Route path="/register" element={registerPage} />
+      <Route path="/courses" element={coursesPage} />
 
       <Route element={privateLayout}>
         <Route path="/profile" element={<ProfilePage user={currentUser} />} />
         <Route path="/courses/modules" element={<CourseModules />} />
-        <Route path="/courses" element={
-          <CourseSection headingId="published-courses-heading"
-            title="Published courses" description="Published courses loaded from the backend."
-            result={catalogCourses} selectedId={selectedId} selectionNotice={selectionNotice}
-            onSelect={selectLearnerCourse} onLoad={loadCatalog} />
-        } />
         <Route path="/admin/users" element={
           <ProtectedView session={session} allowedRoles={['admin']}>
             <AdminLayout currentView="users" currentUser={currentUser} role={role} />

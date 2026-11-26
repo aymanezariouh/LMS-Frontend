@@ -227,6 +227,36 @@ describe('LMS session and courses with isolated responses', () => {
     expect(screen.getByRole('heading', { name: 'Log in' })).toBeTruthy()
   })
 
+  it('opens the public course catalogue for a guest and loads it automatically', async () => {
+    window.history.replaceState({}, '', '/courses')
+    requestMock.mockResolvedValueOnce(ok({ courses: [course()] }))
+    renderApp()
+    expect(screen.getByRole('heading', { name: 'Explore courses' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Course One' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Log in' })).toBeTruthy()
+    expect(requestMock.mock.calls[0][0].url).toBe('/courses')
+    expect(requestMock.mock.calls[0][0].headers.Authorization).toBeUndefined()
+  })
+
+  it('lets a guest retry a failed public course request', async () => {
+    window.history.replaceState({}, '', '/courses')
+    requestMock.mockResolvedValueOnce(reply(500, { success: false, message: 'Server unavailable.' }))
+    renderApp()
+    expect((await screen.findByRole('alert')).textContent).toBe('Server unavailable.')
+    requestMock.mockResolvedValueOnce(ok({ courses: [course()] }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByRole('button', { name: 'Course One' })).toBeTruthy()
+  })
+
+  it('keeps the learner navigation while showing public courses', async () => {
+    renderApp()
+    await login('learner', requestMock)
+    requestMock.mockResolvedValueOnce(ok({ courses: [course()] }))
+    fireEvent.click(screen.getByRole('link', { name: 'Published courses' }))
+    expect(await screen.findByRole('button', { name: 'Course One' })).toBeTruthy()
+    expect(screen.getByText('Signed in as learner Example')).toBeTruthy()
+  })
+
   it('denies a learner who opens the manager URL directly', () => {
     sessionStorage.setItem('lms-session', JSON.stringify({
       token: 'placeholder-token', user: user('learner'),
