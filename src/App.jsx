@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import AppShell from './components/AppShell.jsx'
 import AdminLayout from './components/AdminLayout.jsx'
@@ -9,6 +9,8 @@ import ProfilePage from './components/ProfilePage.jsx'
 import LoginForm from './components/LoginForm.jsx'
 import RegisterForm from './components/RegisterForm.jsx'
 import ProtectedView from './components/ProtectedView.jsx'
+import DashboardPage from './components/DashboardPage.jsx'
+import LearnerCoursePage from './components/LearnerCoursePage.jsx'
 import { makeApiError, apiRequest } from './services/api.js'
 import { readCourses } from './services/courseData.js'
 
@@ -48,11 +50,11 @@ function App() {
   const [courseMutation, setCourseMutation] = useState(emptyMutation)
   const [selection, setSelection] = useState({ path: '', id: null, notice: '' })
 
-  function resetCourseState() {
+  const resetCourseState = useCallback(function () {
     setAdminCourses(emptyResult())
     setMyCourses(emptyResult())
     setCourseMutation(emptyMutation())
-  }
+  }, [])
 
   function handleLogin(nextSession) {
     const role = nextSession.user.role.trim().toLowerCase()
@@ -64,14 +66,14 @@ function App() {
     navigate(homePath(role), { replace: true })
   }
 
-  function handleLogout() {
+  const handleLogout = useCallback(function () {
     if (session) session.controller.abort()
     sessionStorage.removeItem('lms-session')
     setSession(null)
     resetCourseState()
     setSelection({ path: '', id: null, notice: '' })
     navigate('/login', { replace: true })
-  }
+  }, [session, resetCourseState, navigate])
 
   async function loadCourses(settings) {
     if (!session || session.controller.signal.aborted) return false
@@ -211,6 +213,7 @@ function App() {
   if (role === 'admin' || role === 'trainer') {
     navigation = [{ path: '/admin/courses', label: 'Courses' }]
     if (role === 'admin') navigation.unshift({ path: '/admin/users', label: 'Users' })
+    navigation.unshift({ path: '/dashboard', label: 'Dashboard' })
     navigation.push({ path: '/courses', label: 'Published courses' })
     navigation.push({ path: '/profile', label: 'Profile' })
   } else if (role === 'learner') {
@@ -237,7 +240,7 @@ function App() {
       <p><Link to="/courses">Browse courses</Link></p>
     </main>
   )
-  const publicCourses = <PublicCoursesPage />
+  const publicCourses = <PublicCoursesPage canOpenDetails={role === 'learner'} />
   let coursesPage = (
     <main>
       <h1>EduLearn LMS</h1>
@@ -273,6 +276,17 @@ function App() {
 
       <Route element={privateLayout}>
         <Route path="/profile" element={<ProfilePage user={currentUser} />} />
+        <Route path="/dashboard" element={
+          <ProtectedView session={session} allowedRoles={['admin', 'trainer']}>
+            <DashboardPage role={role} session={session} onUnauthorized={handleLogout} />
+          </ProtectedView>
+        } />
+        <Route path="/courses/:courseId" element={
+          <ProtectedView session={session} allowedRoles={['learner']}>
+            <LearnerCoursePage session={session} onUnauthorized={handleLogout}
+              onEnrollmentsChanged={loadMyCourses} />
+          </ProtectedView>
+        } />
         <Route path="/courses/modules" element={
           <ProtectedView session={session} allowedRoles={['learner']}>
             <CourseModules />
@@ -280,7 +294,8 @@ function App() {
         } />
         <Route path="/admin/users" element={
           <ProtectedView session={session} allowedRoles={['admin']}>
-            <AdminLayout currentView="users" currentUser={currentUser} role={role} />
+            <AdminLayout currentView="users" currentUser={currentUser} role={role}
+              session={session} onUnauthorized={handleLogout} />
           </ProtectedView>
         } />
         <Route path="/admin/courses" element={

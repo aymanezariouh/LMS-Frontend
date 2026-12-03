@@ -3,7 +3,6 @@ import CourseSection from './CourseSection.jsx'
 
 function AdminLayout(props) {
   const currentView = props.currentView
-  const currentUser = props.currentUser
   const courseResult = props.courseResult
   const selectedId = props.selectedId
   const selectionNotice = props.selectionNotice
@@ -16,7 +15,7 @@ function AdminLayout(props) {
     <section aria-labelledby="admin-heading">
       <h2 id="admin-heading">{props.role === 'trainer' ? 'Trainer space' : 'Admin layout'}</h2>
       {currentView === 'users' && (
-        <UserManagement currentUser={currentUser} />
+        <UserManagement session={props.session} onUnauthorized={props.onUnauthorized} />
       )}
       {currentView === 'courses' && (
         <CourseSection

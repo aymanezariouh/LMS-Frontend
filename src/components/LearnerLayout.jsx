@@ -37,6 +37,7 @@ function LearnerLayout(props) {
           selectionNotice={selectionNotice}
           onSelect={onSelectCourse}
           onLoad={onLoadEnrollments}
+          canOpenDetails
         />
       )}
     </section>

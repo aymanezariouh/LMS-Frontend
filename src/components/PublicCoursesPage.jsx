@@ -3,7 +3,7 @@ import CourseSection from './CourseSection.jsx'
 import { apiRequest } from '../services/api.js'
 import { readCourses } from '../services/courseData.js'
 
-function PublicCoursesPage() {
+function PublicCoursesPage({ canOpenDetails = false }) {
   const [result, setResult] = useState({ status: 'loading', items: [], error: '' })
   const [selectedId, setSelectedId] = useState(null)
   const [refreshNumber, setRefreshNumber] = useState(0)
@@ -46,6 +46,7 @@ function PublicCoursesPage() {
       <CourseSection headingId="published-courses-heading" title="Published courses"
         description="Browse the courses available from the backend."
         result={result} selectedId={selectedId} onSelect={setSelectedId}
+        canOpenDetails={canOpenDetails}
         onLoad={refreshCourses} />
     </section>
   )

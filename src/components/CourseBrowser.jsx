@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import CourseDetails from './CourseDetails.jsx'
 
 function trainerFromCourse(course) {
@@ -74,6 +75,7 @@ function CourseBrowser(props) {
           aria-pressed={selectedId === course.listId} onClick={selectCourse}>
           {course.title}
         </button>{' '}
+        {props.canOpenDetails && <><Link to={'/courses/' + encodeURIComponent(course.listId)}>View details</Link>{' '}</>}
         ({course.category || 'category unavailable'}, {course.level || 'level unavailable'},
         {' '}{course.status || 'status unavailable'}, assigned trainer: {trainerFromCourse(course)})
         {course.enrollmentStatus && ', enrollment: ' + course.enrollmentStatus}
@@ -120,6 +122,9 @@ function CourseBrowser(props) {
       {selectedCourse && (
         <>
           {selectionOutsideFilters && <p role="status">The selected course is outside the current filters.</p>}
+          {props.canOpenDetails && <p><Link to={'/courses/' + encodeURIComponent(selectedCourse.listId)}>
+            View course and enrollment
+          </Link></p>}
           <CourseDetails course={selectedCourse} trainer={trainerFromCourse(selectedCourse)} pending={pending} onEdit={onEdit}
             onPublish={onPublish} onUnpublish={onUnpublish} onArchive={onArchive} />
         </>

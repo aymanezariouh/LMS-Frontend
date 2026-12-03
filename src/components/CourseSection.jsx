@@ -71,7 +71,8 @@ function CourseSection(props) {
     }
     browser = <CourseBrowser courses={props.result.items} selectedId={props.selectedId}
       onSelect={props.onSelect} pending={pending || formMode !== null}
-      onEdit={edit} onPublish={publish} onUnpublish={unpublish} onArchive={archive} />
+      onEdit={edit} onPublish={publish} onUnpublish={unpublish} onArchive={archive}
+      canOpenDetails={props.canOpenDetails} />
   }
 
   return (
